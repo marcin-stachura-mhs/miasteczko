@@ -30,6 +30,7 @@ export class Game {
       year: 1,
       month: 0,
       milestone: 0,
+      taskIndex: 0,
       settings: Object.assign({}, DEFAULT_SETTINGS, settings),
       name: '',
     });
@@ -44,6 +45,7 @@ export class Game {
     this.year = state.year;
     this.month = state.month;
     this.milestone = state.milestone || 0;
+    this.taskIndex = state.taskIndex || 0;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, state.settings);
     this.name = state.name || '';
     this.lastBudget = { income: 0, expense: 0 };

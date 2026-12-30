@@ -17,10 +17,15 @@ Na iPadzie: otwórz stronę w Safari → „Udostępnij” → „Dodaj do ekran
 ## Sterowanie
 
 - **1 palec**: wybrane narzędzie. Drogi, tory i linie przeciąga się jednym ruchem (trasa w kształcie litery L, jak w Transport Tycoon). Strefy, drzewa, wodę i burzenie zaznacza się prostokątem. Budynek stawia się stuknięciem albo przeciągnięciem „ducha”.
+- **✓ / ✗**: każdą budowę trzeba zatwierdzić. Nowe dotknięcie zamiast ✓ przesuwa podgląd.
+- **Karta narzędzia**: pokazuje, co jest wybrane, wraz z krótkim opisem. Przycisk „?” otwiera pomoc i poradnik „Jak grać”.
+- **Zadania**: samouczek w lewym górnym rogu (18 kroków). Oko podświetla właściwy przycisk.
 - **2 palce**: przesuwanie i przybliżanie mapy.
 - **Rączka**: przesuwanie jednym palcem, a stuknięcie pokazuje informacje o polu.
 - **↶**: cofnięcie ostatniej budowy (z refundacją pieniędzy).
-- **⟲ / ⟳**: obrót widoku o 90°, żeby zajrzeć za wysokie budynki.
+- **⟲ / ⟳**: płynny obrót widoku o 90°, żeby zajrzeć za wysokie budynki. Budynki znikają na czas obrotu, a kompas pokazuje północ (N) i południe (S).
+- **Mosty**: tylko proste, z brzegu na brzeg (do 12 pól). Linie prądu mogą iść nad wodą dowolnie.
+- **Domy → bloki**: poziom 2 wymaga wartości terenu 60 (★★), poziom 3 wymaga 115 (★★★). Wartość podnoszą parki, plac zabaw, szkoła, szpital i woda, a obniża ją dym z fabryk.
 
 ## Tryb dla dzieci
 

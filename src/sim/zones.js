@@ -71,7 +71,8 @@ export function growZones(c, demand, settings, rng) {
       if (settings.problems && z === ZONE.R && c.pollution[i] > 140) continue;
       const nextLvl = lvl + 1;
       if (c.landValue[i] < LEVEL_LAND_VALUE[nextLvl]) continue;
-      const p = lvl === 0 ? 0.22 * d + 0.03 : lvl === 1 ? 0.05 * d : 0.025 * d;
+      // awans nie zależy tylko od popytu – ładna okolica rośnie, nawet gdy popyt jest mały
+      const p = lvl === 0 ? 0.22 * d + 0.03 : lvl === 1 ? 0.04 + 0.06 * d : 0.03 + 0.05 * d;
       if (rng.chance(p)) {
         setLevel(c, i, nextLvl, rng);
         grown.push(i);

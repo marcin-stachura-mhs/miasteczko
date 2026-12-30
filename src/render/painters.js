@@ -85,33 +85,139 @@ function paintGrass(variant) {
   return { canvas, oy: 0 };
 }
 
-// maska: bity N,E,S,W (w obróconym widoku) – ustawiony bit = sąsiad jest wodą
-function paintWater(mask, frame) {
+// ---------- woda i brzegi ----------
+// Woda = kafel bazowy + nakładane kawałki brzegu (4 krawędzie, 4 wklęsłe i 4 wypukłe narożniki).
+// Kawałki są ciągłe na granicach kafli, a zaokrąglone narożniki łagodzą "schodki" izometrii.
+
+const WATER = '#3f9fe3';
+const SAND = '#eedc9a';
+const SHALLOW = '#8fd6f6';
+
+function paintWaterBase(variant) {
   const { canvas, ctx } = makeCanvas(TW, TH);
-  groundDiamond(ctx, '#3f9fe3');
+  groundDiamond(ctx, WATER);
   ctx.save();
   clipDiamond(ctx);
-  speckle(ctx, 300 + frame * 13, ['#6cc0f5', '#5ab3ef'], 10, 5);
-  const sand = '#e9d9a0';
-  const shore = 0.16;
-  const edges = [
-    [1, [[0, 0], [1, 0], [1, shore], [0, shore]]],
-    [2, [[1, 0], [1, 1], [1 - shore, 1], [1 - shore, 0]]],
-    [4, [[0, 1], [1, 1], [1, 1 - shore], [0, 1 - shore]]],
-    [8, [[0, 0], [0, 1], [shore, 1], [shore, 0]]],
-  ];
-  // przy brzegu: jaśniejsza płycizna, potem pasek piasku
-  for (const [bit, pts] of edges) {
-    if (mask & bit) continue;
-    const shallow = pts.map(([a, b]) => [
-      a === 1 - shore ? 1 - shore * 1.8 : a === shore ? shore * 1.8 : a,
-      b === 1 - shore ? 1 - shore * 1.8 : b === shore ? shore * 1.8 : b,
-    ]);
-    ctx.globalAlpha = 0.35;
-    poly(ctx, 1, 0, shallow, '#9ad8f7');
-    ctx.globalAlpha = 1;
-    poly(ctx, 1, 0, pts, sand);
+  const rng = createRng(300 + variant * 17);
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.5;
+  for (let k = 0; k < 3; k++) {
+    const p = pt(1, 0, 0.15 + rng() * 0.7, 0.15 + rng() * 0.7);
+    ctx.beginPath();
+    ctx.moveTo(p[0] - 7, p[1]);
+    ctx.quadraticCurveTo(p[0] - 3.5, p[1] - 3, p[0], p[1]);
+    ctx.quadraticCurveTo(p[0] + 3.5, p[1] + 3, p[0] + 7, p[1]);
+    ctx.stroke();
   }
+  ctx.restore();
+  return { canvas, oy: 0 };
+}
+
+// odległość linii piasku od krawędzi, falująca; okres dzieli 1, więc pasuje do sąsiednich kafli
+function shoreDepth(t) {
+  return 0.17 + 0.03 * Math.sin(t * Math.PI * 4);
+}
+
+// krawędź k (0=N,1=E,2=S,3=W): (t, d) -> (a, b), d = odległość od krawędzi
+function edgePoint(k, t, d) {
+  if (k === 0) return [t, d];
+  if (k === 1) return [1 - d, t];
+  if (k === 2) return [t, 1 - d];
+  return [d, t];
+}
+
+function pathAB(ctx, pts) {
+  ctx.beginPath();
+  pts.forEach((q, i) => {
+    const p = pt(1, 0, q[0], q[1]);
+    if (i === 0) ctx.moveTo(p[0], p[1]);
+    else ctx.lineTo(p[0], p[1]);
+  });
+}
+
+function paintShoreEdge(k) {
+  const { canvas, ctx } = makeCanvas(TW, TH);
+  ctx.save();
+  clipDiamond(ctx);
+  const N = 24;
+  const band = (d0, d1) => {
+    const pts = [];
+    for (let i = 0; i <= N; i++) pts.push(edgePoint(k, i / N, d0(i / N)));
+    for (let i = N; i >= 0; i--) pts.push(edgePoint(k, i / N, d1(i / N)));
+    return pts;
+  };
+  ctx.globalAlpha = 0.55;
+  pathAB(ctx, band(() => 0, (t) => shoreDepth(t) + 0.15));
+  ctx.fillStyle = SHALLOW;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  pathAB(ctx, band(() => -0.02, shoreDepth));
+  ctx.fillStyle = SAND;
+  ctx.fill();
+  const foam = [];
+  for (let i = 0; i <= N; i++) foam.push(edgePoint(k, i / N, shoreDepth(i / N) + 0.015));
+  pathAB(ctx, foam);
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+  return { canvas, oy: 0 };
+}
+
+const CORNERS = [
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [0, 0],
+]; // NE, SE, SW, NW (wierzchołki prawy, dolny, lewy, górny)
+
+function quarterDisc(k, r) {
+  const [ca, cb] = CORNERS[k];
+  const pts = [[ca, cb]];
+  const N = 16;
+  for (let i = 0; i <= N; i++) {
+    const ang = (i / N) * (Math.PI / 2);
+    const da = Math.cos(ang) * r;
+    const db = Math.sin(ang) * r;
+    pts.push([ca === 0 ? da : 1 - da, cb === 0 ? db : 1 - db]);
+  }
+  return pts;
+}
+
+// wklęsły narożnik: obie sąsiednie krawędzie to ląd – zaokrąglenie wnętrza zatoczki
+function paintShoreInner(k) {
+  const { canvas, ctx } = makeCanvas(TW, TH);
+  ctx.save();
+  clipDiamond(ctx);
+  pathAB(ctx, quarterDisc(k, 0.34));
+  ctx.fillStyle = SAND;
+  ctx.fill();
+  const arc = quarterDisc(k, 0.35).slice(1);
+  pathAB(ctx, arc);
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+  return { canvas, oy: 0 };
+}
+
+// wypukły narożnik: ląd tylko po przekątnej – mały cypelek piasku
+function paintShoreOuter(k) {
+  const { canvas, ctx } = makeCanvas(TW, TH);
+  ctx.save();
+  clipDiamond(ctx);
+  ctx.globalAlpha = 0.55;
+  pathAB(ctx, quarterDisc(k, 0.36));
+  ctx.fillStyle = SHALLOW;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  pathAB(ctx, quarterDisc(k, 0.2));
+  ctx.fillStyle = SAND;
+  ctx.fill();
+  pathAB(ctx, quarterDisc(k, 0.21).slice(1));
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.restore();
   return { canvas, oy: 0 };
 }
@@ -137,15 +243,9 @@ function band(ctx, mask, w, color) {
   poly(ctx, 1, 0, [[lo, lo], [hi, lo], [hi, hi], [lo, hi]], color);
 }
 
-function paintRoad(mask, bridge) {
-  const { canvas, ctx } = makeCanvas(TW, TH + (bridge ? 10 : 0));
-  if (bridge) {
-    // cień i filary mostu
-    ctx.globalAlpha = 0.25;
-    band(ctx, mask, 0.36, '#0b3a5c');
-    ctx.globalAlpha = 1;
-  }
-  band(ctx, mask, 0.36, bridge ? '#b9a58a' : '#cfcabd');
+function paintRoad(mask) {
+  const { canvas, ctx } = makeCanvas(TW, TH);
+  band(ctx, mask, 0.36, '#cfcabd');
   band(ctx, mask, 0.29, '#5d6270');
   // linia środkowa
   ctx.strokeStyle = '#f5f1e3';
@@ -156,32 +256,76 @@ function paintRoad(mask, bridge) {
   const lines = [];
   if (straightNS || mask === 0) lines.push([[0.5, 0], [0.5, 1]]);
   if (straightEW) lines.push([[0, 0.5], [1, 0.5]]);
-  for (const [p0, p1] of lines) {
-    const a = pt(1, 0, p0[0], p0[1]);
-    const b = pt(1, 0, p1[0], p1[1]);
-    ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
-    ctx.stroke();
-  }
+  for (const [p0, p1] of lines) line(ctx, p0, p1);
   ctx.setLineDash([]);
-  if (bridge) {
-    ctx.strokeStyle = '#8a6d4a';
-    ctx.lineWidth = 2;
-    for (const [side] of [[0.5 - 0.36], [0.5 + 0.36]]) {
-      if (straightEW || (mask & 10 && !(mask & 5))) {
-        line(ctx, [0, side], [1, side], 5);
-      } else {
-        line(ctx, [side, 0], [side, 1], 5);
-      }
-    }
+  return { canvas, oy: 0 };
+}
+
+// pomost mostu wzdłuż osi b (NS) albo a (EW) – z cieniem na wodzie i filarem
+function paintBridgeDeck(alongB) {
+  const { canvas, ctx } = makeCanvas(TW, TH + 16);
+  const w = 0.4;
+  const rect = alongB
+    ? [[0.5 - w, 0], [0.5 + w, 0], [0.5 + w, 1], [0.5 - w, 1]]
+    : [[0, 0.5 - w], [1, 0.5 - w], [1, 0.5 + w], [0, 0.5 + w]];
+  // cień na wodzie
+  ctx.save();
+  ctx.translate(0, 9);
+  ctx.globalAlpha = 0.3;
+  poly(ctx, 1, 0, rect, '#0b3a5c');
+  ctx.restore();
+  // filar pod środkiem
+  const c = pt(1, 0, 0.5, 0.5);
+  ctx.fillStyle = '#9e9688';
+  ctx.fillRect(c[0] - 9, c[1], 18, 14);
+  ctx.fillStyle = '#7d766a';
+  ctx.fillRect(c[0], c[1], 9, 14);
+  // deski
+  poly(ctx, 1, 0, rect, '#c9a26b');
+  ctx.strokeStyle = '#a8814e';
+  ctx.lineWidth = 1;
+  for (let k = 1; k < 10; k++) {
+    const t = k / 10;
+    if (alongB) line(ctx, [0.5 - w, t], [0.5 + w, t]);
+    else line(ctx, [t, 0.5 - w], [t, 0.5 + w]);
   }
   return { canvas, oy: 0 };
 }
 
+const RAIL_H = 16;
+
+function paintBridgeRails(alongB) {
+  const { canvas, ctx } = makeCanvas(TW, TH + RAIL_H);
+  const top = RAIL_H;
+  const w = 0.4;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.2;
+  for (const side of [0.5 - w, 0.5 + w]) {
+    const p0 = alongB ? [side, 0] : [0, side];
+    const p1 = alongB ? [side, 1] : [1, side];
+    const a = pt(1, top, p0[0], p0[1], 8);
+    const b = pt(1, top, p1[0], p1[1], 8);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+    for (let k = 0; k <= 4; k++) {
+      const t = k / 4;
+      const q = alongB ? [side, t] : [t, side];
+      const g = pt(1, top, q[0], q[1], 0);
+      const h = pt(1, top, q[0], q[1], 8);
+      ctx.beginPath();
+      ctx.moveTo(g[0], g[1]);
+      ctx.lineTo(h[0], h[1]);
+      ctx.stroke();
+    }
+  }
+  return { canvas, oy: top };
+}
+
 function line(ctx, p0, p1, z) {
-  const a = pt(1, 0, p0[0], p0[1], z);
-  const b = pt(1, 0, p1[0], p1[1], z);
+  const a = pt(1, 0, p0[0], p0[1], z || 0);
+  const b = pt(1, 0, p1[0], p1[1], z || 0);
   ctx.beginPath();
   ctx.moveTo(a[0], a[1]);
   ctx.lineTo(b[0], b[1]);
@@ -414,23 +558,20 @@ function paintSparkle() {
   return { canvas, oy: 0 };
 }
 
+// Auto: płótno 48x40, środek podstawy auta w punkcie (24, 26) – traffic.js rysuje względem tego punktu.
+export const CAR_ANCHOR = [24, 26];
+
 function paintCar(color, axis) {
-  const { canvas, ctx } = makeCanvas(40, 34);
-  // mały prostopadłościan wzdłuż osi a lub b
-  const L = 0.34;
-  const W = 0.18;
+  const { canvas, ctx } = makeCanvas(48, 40);
+  const L = 0.3;
+  const W = 0.16;
   const box = axis === 'a' ? [L, W] : [W, L];
-  const n = 0.5;
-  const top = 6;
-  const tr = (a, b, z) => {
-    const p = pt(n, top, a, b, z);
-    return [p[0] - 12, p[1]];
-  };
+  const tr = (a, b, z) => [CAR_ANCHOR[0] + (a - b) * 64, CAR_ANCHOR[1] + (a + b - 1) * 32 - z];
   const a0 = 0.5 - box[0] / 2;
   const a1 = 0.5 + box[0] / 2;
   const b0 = 0.5 - box[1] / 2;
   const b1 = 0.5 + box[1] / 2;
-  const h = 9;
+  const h = 7;
   const face = (pts, col) => {
     ctx.beginPath();
     pts.forEach((p, k) => {
@@ -442,16 +583,34 @@ function paintCar(color, axis) {
     ctx.fillStyle = col;
     ctx.fill();
   };
-  face([[a0, b1, 0], [a1, b1, 0], [a1, b1, h], [a0, b1, h]], shade(color, -0.25));
-  face([[a1, b0, 0], [a1, b1, 0], [a1, b1, h], [a1, b0, h]], shade(color, -0.1));
+  // cień
+  ctx.globalAlpha = 0.25;
+  face([[a0, b0, 0], [a1 + 0.04, b0, 0], [a1 + 0.04, b1 + 0.04, 0], [a0, b1 + 0.04, 0]], '#000');
+  ctx.globalAlpha = 1;
+  face([[a0, b1, 0], [a1, b1, 0], [a1, b1, h], [a0, b1, h]], shade(color, -0.3));
+  face([[a1, b0, 0], [a1, b1, 0], [a1, b1, h], [a1, b0, h]], shade(color, -0.12));
   face([[a0, b0, h], [a1, b0, h], [a1, b1, h], [a0, b1, h]], color);
-  // szyby
-  const s = 0.25;
-  const ia0 = axis === 'a' ? a0 + box[0] * s : a0;
-  const ia1 = axis === 'a' ? a1 - box[0] * s : a1;
-  const ib0 = axis === 'b' ? b0 + box[1] * s : b0;
-  const ib1 = axis === 'b' ? b1 - box[1] * s : b1;
-  face([[ia0, ib0, h + 0.5], [ia1, ib0, h + 0.5], [ia1, ib1, h + 0.5], [ia0, ib1, h + 0.5]], '#bfe6ff');
+  // kabina z szybami
+  const s = 0.28;
+  const ca0 = axis === 'a' ? a0 + box[0] * s : a0 + 0.02;
+  const ca1 = axis === 'a' ? a1 - box[0] * s : a1 - 0.02;
+  const cb0 = axis === 'b' ? b0 + box[1] * s : b0 + 0.02;
+  const cb1 = axis === 'b' ? b1 - box[1] * s : b1 - 0.02;
+  const ch = h + 5;
+  face([[ca0, cb1, h], [ca1, cb1, h], [ca1, cb1, ch], [ca0, cb1, ch]], '#9fd3f2');
+  face([[ca1, cb0, h], [ca1, cb1, h], [ca1, cb1, ch], [ca1, cb0, ch]], '#bfe6ff');
+  face([[ca0, cb0, ch], [ca1, cb0, ch], [ca1, cb1, ch], [ca0, cb1, ch]], shade(color, 0.15));
+  return { canvas, oy: 0 };
+}
+
+function paintPuff() {
+  const { canvas, ctx } = makeCanvas(48, 48);
+  const g = ctx.createRadialGradient(24, 24, 2, 24, 24, 23);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.6, 'rgba(240,240,240,0.7)');
+  g.addColorStop(1, 'rgba(230,230,230,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 48, 48);
   return { canvas, oy: 0 };
 }
 
@@ -659,10 +818,19 @@ export function proceduralSprites() {
   const list = [];
   const add = (name, fn) => list.push({ name, make: fn });
   for (let v = 0; v < 3; v++) add('grass_' + v, () => paintGrass(v));
+  for (let v = 0; v < 2; v++) add('water_' + v, () => paintWaterBase(v));
+  for (let k = 0; k < 4; k++) {
+    add('shore_e' + k, () => paintShoreEdge(k));
+    add('shore_i' + k, () => paintShoreInner(k));
+    add('shore_o' + k, () => paintShoreOuter(k));
+  }
+  add('bridge_deck_b', () => paintBridgeDeck(true));
+  add('bridge_deck_a', () => paintBridgeDeck(false));
+  add('bridge_rails_b', () => paintBridgeRails(true));
+  add('bridge_rails_a', () => paintBridgeRails(false));
+  add('puff', paintPuff);
   for (let m = 0; m < 16; m++) {
-    add('water_' + m, () => paintWater(m, 0));
-    add('road_' + m, () => paintRoad(m, false));
-    add('bridge_' + m, () => paintRoad(m, true));
+    add('road_' + m, () => paintRoad(m));
     add('rail_' + m, () => paintRail(m, false));
     add('wire_' + m, () => paintWire(m));
   }

@@ -2,8 +2,10 @@ import { el, formatNumber } from '../core/util.js';
 import { icon } from './icons.js';
 import { MAP_SIZES, ZONE } from '../config/constants.js';
 import { BUILDINGS } from '../config/buildings.js';
-import { ZONE_CAPACITY, zoneSprite } from '../config/zones.js';
+import { ZONE_CAPACITY, LEVEL_LAND_VALUE, zoneSprite } from '../config/zones.js';
 import { SLOTS } from '../save/storage.js';
+import { TOOL_INFO, GUIDE } from '../config/help.js';
+import { TOOLS } from '../config/tools.js';
 
 const MILESTONE_NAMES = {
   osada: 'Osada',
@@ -248,6 +250,30 @@ export class Dialogs {
     }
   }
 
+  // ---------- pomoc ----------
+
+  help(toolId) {
+    const info = TOOL_INFO[toolId];
+    const t = TOOLS[toolId];
+    this.open((box) => {
+      if (info) {
+        const head = el('div', 'help-head', box);
+        const pic = t.icon.indexOf('sprite:') === 0 ? '<img src="' + this.thumbs(t.icon.slice(7)) + '" alt="">' : icon(t.icon, 64);
+        head.innerHTML = '<div class="help-pic">' + pic + '</div><div><div class="modal-title">' + info.name + '</div><p>' + info.desc + '</p></div>';
+        if (info.help && info.help.length) {
+          const ul = el('ul', 'help-list', box);
+          ul.innerHTML = info.help.map((h) => '<li>' + h + '</li>').join('');
+        }
+      }
+      title(box, 'Jak grać', true);
+      const steps = el('div', 'guide', box);
+      GUIDE.forEach((g, k) => {
+        const row = el('div', 'guide-step', steps);
+        row.innerHTML = '<span class="num">' + (k + 1) + '</span>' + icon(g.icon, 36) + '<span>' + g.text + '</span>';
+      });
+    });
+  }
+
   // ---------- dymek z informacją o polu ----------
 
   inspect(x, y, px, py) {
@@ -343,7 +369,7 @@ function status(kind, ok) {
 }
 
 function stars(v) {
-  const n = v > 150 ? 3 : v > 90 ? 2 : 1;
+  const n = v >= LEVEL_LAND_VALUE[3] ? 3 : v >= LEVEL_LAND_VALUE[2] ? 2 : 1;
   let s = '<span class="stars">';
   for (let k = 0; k < 3; k++) s += '<span class="' + (k < n ? 'on' : '') + '">' + icon('star', 18) + '</span>';
   return s + '</span>';

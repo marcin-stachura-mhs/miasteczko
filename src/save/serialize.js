@@ -22,6 +22,7 @@ export function serialize(game) {
     year: game.year,
     month: game.month,
     milestone: game.milestone,
+    taskIndex: game.taskIndex || 0,
     settings: game.settings,
     population: game.population(),
     layers,
@@ -47,6 +48,7 @@ export function deserialize(data) {
     year: data.year,
     month: data.month,
     milestone: data.milestone,
+    taskIndex: data.taskIndex || 0,
     settings: data.settings,
     name: data.name,
   };

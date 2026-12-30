@@ -119,3 +119,27 @@ test('zapis: RLE i pełny zapis/odczyt', () => {
   assert.equal(st.settings.problems, true);
   assert.throws(() => deserialize({ format: 'cos-innego' }));
 });
+
+test('most: tylko prosty, z lądu na ląd', () => {
+  const c = new City(10, 10);
+  const ed = new Editor(c);
+  for (let x = 0; x < 10; x++) for (const y of [4, 5]) c.terrain[c.idx(x, y)] = TERRAIN.WATER; // rzeka w poprzek
+  const col = (x, y0, y1) => {
+    const cells = [];
+    for (let y = y0; y <= y1; y++) cells.push(c.idx(x, y));
+    return cells;
+  };
+  // prosto przez rzekę – OK
+  const ok = ed.planNet(col(2, 3, 6), NET.ROAD);
+  assert.ok(ok.cells.every((q) => q.ok));
+  // kończy się na wodzie – woda zablokowana
+  const end = ed.planNet(col(2, 3, 5), NET.ROAD);
+  assert.equal(end.reason, 'bridge');
+  assert.equal(end.cells.filter((q) => !q.ok).length, 2);
+  // zakręt na wodzie (L) – zablokowany
+  const turn = ed.planNet([c.idx(2, 3), c.idx(2, 4), c.idx(3, 4), c.idx(3, 5), c.idx(3, 6)], NET.ROAD);
+  assert.equal(turn.reason, 'bridge');
+  // linia prądu może iść nad wodą dowolnie
+  const wire = ed.planNet(col(2, 3, 5), NET.WIRE);
+  assert.ok(wire.cells.every((q) => q.ok));
+});

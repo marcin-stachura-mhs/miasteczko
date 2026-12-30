@@ -437,6 +437,103 @@ svg { display: block; }
 @-webkit-keyframes pop { from { -webkit-transform: scale(0.3); } 70% { -webkit-transform: scale(1.1); } to { -webkit-transform: scale(1); } }
 @keyframes pop { from { transform: scale(0.3); } 70% { transform: scale(1.1); } to { transform: scale(1); } }
 
+
+/* ---------- karta wybranego narzędzia ---------- */
+.tool-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 16px);
+  width: 460px;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  padding: 8px 52px 8px 8px;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  pointer-events: auto;
+}
+.card-pic { flex: 0 0 56px; height: 56px; display: flex; align-items: center; justify-content: center; margin-right: 10px; }
+.card-pic img { max-width: 56px; max-height: 56px; }
+.card-text { display: flex; flex-direction: column; color: #37474f; }
+.card-text b { font-size: 19px; font-weight: 900; }
+.card-text span { font-size: 14px; line-height: 1.25; }
+.chips { display: flex; flex-wrap: wrap; margin-top: 3px; }
+.chips i { display: flex; align-items: center; font-style: normal; font-weight: 800; font-size: 14px; background: #fff3cd; border-radius: 10px; padding: 1px 7px 1px 3px; margin: 0 5px 2px 0; }
+.chips svg { margin-right: 3px; }
+.card-help {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  margin-top: -20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: #42a5f5;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 900;
+}
+
+/* ---------- potwierdzanie budowy ---------- */
+.confirm {
+  position: absolute;
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 40px;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.3);
+}
+.confirm-btn { width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; }
+.confirm-btn:active { -webkit-transform: scale(0.9); transform: scale(0.9); }
+.confirm-btn.disabled { opacity: 0.25; }
+.confirm-info { display: flex; align-items: center; font-size: 20px; font-weight: 900; color: #5d4037; margin: 0 8px; }
+.confirm-info svg { margin-right: 3px; }
+
+/* ---------- zadanie ---------- */
+.task {
+  position: absolute;
+  z-index: 9;
+  left: 8px;
+  left: calc(8px + env(safe-area-inset-left));
+  top: 64px;
+  top: calc(64px + env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  max-width: 330px;
+  padding: 6px 8px;
+  background: rgba(255, 253, 231, 0.96);
+  border-radius: 18px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  -webkit-transition: -webkit-transform 0.3s;
+  transition: transform 0.3s;
+}
+.task-star { position: relative; margin-right: 6px; }
+.task-star small { position: absolute; left: 0; right: 0; top: 28px; text-align: center; font-size: 10px; font-weight: 800; color: #8d6e00; }
+.task-icon { margin-right: 6px; }
+.task-text { font-size: 16px; font-weight: 800; color: #4e342e; line-height: 1.2; }
+.task-hint { margin-left: 8px; width: 40px; height: 40px; border-radius: 20px; background: #e3f2fd; display: flex; align-items: center; justify-content: center; flex: 0 0 40px; }
+.task.done { background: #c8e6c9; -webkit-transform: scale(1.08); transform: scale(1.08); }
+
+.tool-btn.pulse { -webkit-animation: pulse 0.6s ease-in-out 5; animation: pulse 0.6s ease-in-out 5; }
+@-webkit-keyframes pulse { 50% { -webkit-transform: scale(1.2); box-shadow: 0 0 0 6px #ffd54f; } }
+@keyframes pulse { 50% { transform: scale(1.2); box-shadow: 0 0 0 6px #ffd54f; } }
+
+.compass svg { width: 46px; height: 46px; }
+
+/* ---------- pomoc ---------- */
+.help-head { display: flex; align-items: center; padding-right: 40px; }
+.help-head p { margin: 0 0 0 6px; font-size: 17px; color: #455a64; }
+.help-pic { flex: 0 0 90px; display: flex; justify-content: center; margin-right: 8px; }
+.help-pic img { max-width: 90px; max-height: 90px; }
+.help-list { font-size: 16px; color: #37474f; padding-left: 22px; margin: 8px 0; }
+.help-list li { margin-bottom: 4px; }
+.guide-step { display: flex; align-items: center; padding: 6px 0; font-size: 16px; font-weight: 700; color: #37474f; border-bottom: 1px solid #eee; }
+.guide-step svg { margin: 0 10px; flex: 0 0 36px; }
+.guide-step .num { width: 26px; height: 26px; border-radius: 13px; background: #ffca28; color: #5d4037; text-align: center; line-height: 26px; font-weight: 900; flex: 0 0 26px; }
+
 /* ---------- małe ekrany (iPhone) ---------- */
 @media (max-width: 600px), (max-height: 500px) {
   .pill { height: 38px; font-size: 16px; margin: 0 6px 6px 0; padding: 0 10px 0 6px; }
@@ -453,6 +550,15 @@ svg { display: block; }
   .tool-btn img { max-width: 48px; max-height: 48px; }
   .undo { bottom: 80px; bottom: calc(80px + env(safe-area-inset-bottom)); }
   .small-hide { display: none; }
+  .tool-card { padding: 6px 48px 6px 6px; }
+  .card-pic { flex-basis: 40px; height: 40px; }
+  .card-pic img, .card-pic svg { max-width: 40px; max-height: 40px; }
+  .card-text b { font-size: 16px; }
+  .card-text span { font-size: 12px; }
+  .task { top: 100px; top: calc(100px + env(safe-area-inset-top)); max-width: calc(100% - 80px); padding: 4px 6px; }
+  .task-text { font-size: 13px; }
+  .confirm-btn { width: 52px; height: 52px; }
+  .compass svg { width: 38px; height: 38px; }
   .big-btn { width: 84px; height: 88px; font-size: 13px; margin: 0 8px 8px 0; }
   .big-btn svg { width: 38px; height: 38px; }
   .modal { padding: 14px 12px 10px; }

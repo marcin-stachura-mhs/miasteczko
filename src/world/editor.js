@@ -23,10 +23,18 @@ export class Editor {
 
   // ---------- planowanie ----------
 
+  /** cellList musi być uporządkowana wzdłuż trasy (mosty sprawdzamy na kolejnych polach). */
   planNet(cellList, type) {
     const c = this.city;
     const plan = newPlan('net');
-    for (const i of cellList) {
+    const bridgeOk = type === NET.WIRE ? null : bridgeValidity(c, cellList);
+    for (let n = 0; n < cellList.length; n++) {
+      const i = cellList[n];
+      if (bridgeOk && !bridgeOk[n]) {
+        plan.cells.push({ i, ok: false });
+        plan.reason = 'bridge';
+        continue;
+      }
       if (c.net[i] & type) continue;
       // strefy same przewodzą prąd – linia nad nimi nie jest potrzebna i nie powinna ich kasować
       if (type === NET.WIRE && c.zone[i]) continue;
@@ -243,6 +251,36 @@ export class Editor {
     c.touch(true);
     return true;
   }
+}
+
+const MAX_BRIDGE = 12;
+
+/**
+ * Most (droga/tory na wodzie) jest dozwolony tylko jako prosty odcinek z lądu na ląd.
+ * Zwraca tablicę 0/1 – czy dane pole trasy może zostać zbudowane.
+ */
+function bridgeValidity(c, cells) {
+  const n = cells.length;
+  const ok = new Uint8Array(n).fill(1);
+  let k = 0;
+  while (k < n) {
+    if (!c.isWater(cells[k])) {
+      k++;
+      continue;
+    }
+    let e = k;
+    while (e + 1 < n && c.isWater(cells[e + 1])) e++;
+    let valid = k > 0 && e < n - 1 && e - k + 1 <= MAX_BRIDGE;
+    if (valid) {
+      const run = cells.slice(k - 1, e + 2);
+      const xs = run.map((i) => i % c.w);
+      const ys = run.map((i) => Math.floor(i / c.w));
+      valid = xs.every((x) => x === xs[0]) || ys.every((y) => y === ys[0]);
+    }
+    if (!valid) for (let j = k; j <= e; j++) ok[j] = 0;
+    k = e + 1;
+  }
+  return ok;
 }
 
 function newPlan(kind) {

@@ -3,9 +3,12 @@ import { BUILDING_BY_KEY } from '../config/buildings.js';
 import { lPath, rect } from '../world/paths.js';
 
 /**
- * Zamienia gesty na operacje edytora. Podczas przeciągania pokazuje podgląd (zielone/czerwone pola + koszt),
- * po puszczeniu palca wykonuje plan. Pomyłki cofa przycisk "cofnij".
- * Zdarzenia: 'toolPreview' {cost, ok, px, py} | null, 'built' {kind}, 'buildFailed' {reason}, 'inspect' {i}
+ * Zamienia gesty na operacje edytora.
+ *  1) przeciąganie/stuknięcie -> podgląd (zielone/czerwone pola, duch budynku, koszt),
+ *  2) puszczenie palca -> plan "czeka" na decyzję: przyciski ✓ / ✗ przy podglądzie,
+ *  3) ✓ wykonuje plan (przeliczony od nowa, bo miasto mogło się zmienić), ✗ anuluje.
+ * Nowe dotknięcie zamiast ✓/✗ zaczyna nowy podgląd (np. przesuwa ducha budynku).
+ * Zdarzenia: 'toolPreview', 'pending' {ok, afford, cost, reason} | null, 'built', 'buildFailed', 'inspect'
  */
 export class ToolController {
   constructor(game, camera, renderer) {
@@ -14,6 +17,7 @@ export class ToolController {
     this.renderer = renderer;
     this.tool = TOOLS.pan;
     this.drag = null;
+    this.pending = null;
   }
 
   setTool(id) {
@@ -31,8 +35,9 @@ export class ToolController {
   }
 
   start(px, py) {
+    this.clearPending(false);
     const a = this.cell(px, py);
-    this.drag = { a, b: a, xFirst: null, px, py };
+    this.drag = { a, b: a, xFirst: null };
     this.update(px, py);
   }
 
@@ -45,24 +50,29 @@ export class ToolController {
       d.xFirst = Math.abs(b[0] - d.a[0]) >= Math.abs(b[1] - d.a[1]);
     }
     if (b[0] === d.a[0] && b[1] === d.a[1]) d.xFirst = null;
+    // budynek: duch podąża za palcem (punkt startu = aktualna pozycja)
+    if (this.tool.mode === 'place') d.a = b;
     d.b = b;
-    d.px = px;
-    d.py = py;
     this.update(px, py);
   }
 
   end(px, py) {
     if (!this.drag) return;
     this.move(px, py);
-    const plan = this.drag.plan;
+    const d = this.drag;
     this.drag = null;
-    this.clearPreview();
-    this.commit(plan);
+    this.game.events.emit('toolPreview', null);
+    if (!d.plan.cells.length && !d.plan.ghost) {
+      this.clearPreview();
+      return;
+    }
+    this.pending = { a: d.a, b: d.b, xFirst: d.xFirst, plan: d.plan, anchor: this.anchorOf(d.plan, d.b) };
+    this.emitPending();
   }
 
   cancel() {
     this.drag = null;
-    this.clearPreview();
+    this.clearPending(true);
   }
 
   tap(px, py) {
@@ -76,7 +86,7 @@ export class ToolController {
   }
 
   hover(px, py) {
-    if (this.drag) return;
+    if (this.drag || this.pending) return;
     const cell = this.camera.pickCell(px, py, false);
     this.renderer.cursor = cell;
     if (cell && this.tool.mode === 'place') {
@@ -85,6 +95,39 @@ export class ToolController {
     } else {
       this.renderer.preview = null;
     }
+  }
+
+  // ---------- potwierdzanie ----------
+
+  confirm() {
+    const p = this.pending;
+    if (!p) return;
+    const plan = this.planFor(p.a, p.b, p.xFirst);
+    this.clearPending(true);
+    this.commit(plan);
+  }
+
+  clearPending(clearPreview) {
+    if (!this.pending) {
+      if (clearPreview) this.clearPreview();
+      return;
+    }
+    this.pending = null;
+    this.game.events.emit('pending', null);
+    if (clearPreview) this.clearPreview();
+  }
+
+  emitPending() {
+    const plan = this.pending.plan;
+    const afford = this.game.canAfford(plan.cost);
+    const anyOk = plan.ok !== false && plan.ops.length > 0;
+    this.game.events.emit('pending', { ok: anyOk && afford, afford, cost: plan.cost, reason: plan.reason });
+  }
+
+  // punkt świata, przy którym pokazujemy przyciski ✓/✗
+  anchorOf(plan, b) {
+    if (plan.ghost) return [plan.ghost.x + plan.ghost.size / 2, plan.ghost.y + plan.ghost.size / 2];
+    return [b[0] + 0.5, b[1] + 0.5];
   }
 
   // ---------- planowanie ----------
@@ -123,7 +166,7 @@ export class ToolController {
       }
       case 'place': {
         const def = BUILDING_BY_KEY[t.building];
-        // palec wskazuje środek budynku; w obróconym widoku liczymy środek w świecie
+        // palec wskazuje środek budynku
         const off = Math.floor((def.size - 1) / 2);
         const x = Math.max(0, Math.min(c.w - def.size, b[0] - off));
         const y = Math.max(0, Math.min(c.h - def.size, b[1] - off));

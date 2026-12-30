@@ -1,5 +1,6 @@
 import { NET, DIRS, TILE_W, TILE_H } from '../config/constants.js';
-import { CAR_COLORS } from './painters.js';
+import { CAR_COLORS, CAR_ANCHOR } from './painters.js';
+import { ART_SCALE } from '../config/constants.js';
 
 const HW = TILE_W / 2;
 const HH = TILE_H / 2;
@@ -105,7 +106,7 @@ export class Traffic {
       const r1 = cam.toRotF(tx, ty);
       const alongA = Math.abs(r1[0] - r0[0]) > Math.abs(r1[1] - r0[1]);
       const s = S['car_' + car.color + (alongA ? '_a' : '_b')];
-      buf.sprite(s, sx - s.w / 2, sy - s.h + 6, s.w, s.h);
+      buf.sprite(s, sx - CAR_ANCHOR[0] / ART_SCALE, sy - CAR_ANCHOR[1] / ART_SCALE, s.w, s.h);
     }
   }
 }

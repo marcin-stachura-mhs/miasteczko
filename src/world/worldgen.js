@@ -41,7 +41,8 @@ function carveRiver(city, rng) {
       const i = vertical ? city.idx(a, t) : city.idx(t, a);
       city.terrain[i] = TERRAIN.WATER;
     }
-    if (rng.chance(0.35)) pos += rng.chance(0.5) ? 1 : -1;
+    // rzadkie skręty = dłuższe proste odcinki i mniej "schodków" na brzegu
+    if (rng.chance(0.16)) pos += rng.chance(0.5) ? 1 : -1;
     if (rng.chance(0.1)) width = Math.max(2, Math.min(4, width + (rng.chance(0.5) ? 1 : -1)));
     pos = Math.max(1, Math.min(s - 5, pos));
   }

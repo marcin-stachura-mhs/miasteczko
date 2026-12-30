@@ -13,13 +13,32 @@ void main() {
   v_color = a_color;
 }`;
 
-const FRAG = `
-precision mediump float;
-uniform sampler2D u_tex;
+// Płaska siatka do płynnego obrotu: pozycje w obróconych współrzędnych pól, obrót wokół punktu i rzut izometryczny w shaderze.
+const VERT_FLAT = `
+attribute vec2 a_pos;
+attribute vec2 a_uv;
+attribute vec4 a_color;
+uniform vec4 u_view;
+uniform vec4 u_rot; // cos, sin, środek obrotu x, y
 varying vec2 v_uv;
 varying vec4 v_color;
 void main() {
-  gl_FragColor = texture2D(u_tex, v_uv) * v_color;
+  vec2 p = a_pos - u_rot.zw;
+  p = vec2(p.x * u_rot.x - p.y * u_rot.y, p.x * u_rot.y + p.y * u_rot.x) + u_rot.zw;
+  vec2 s = vec2((p.x - p.y) * 32.0, (p.x + p.y) * 16.0);
+  gl_Position = vec4(s * u_view.xy + u_view.zw, 0.0, 1.0);
+  v_uv = a_uv;
+  v_color = a_color;
+}`;
+
+const FRAG = `
+precision mediump float;
+uniform sampler2D u_tex;
+uniform float u_alpha;
+varying vec2 v_uv;
+varying vec4 v_color;
+void main() {
+  gl_FragColor = texture2D(u_tex, v_uv) * v_color * u_alpha;
 }`;
 
 export const MAX_QUADS = 16383; // limit indeksów Uint16 w WebGL1
@@ -29,16 +48,24 @@ export function createGL(canvas) {
   const opts = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true };
   const gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
   if (!gl) throw new Error('WebGL niedostępny');
-  const prog = program(gl, VERT, FRAG);
-  gl.useProgram(prog);
-  const loc = {
-    pos: gl.getAttribLocation(prog, 'a_pos'),
-    uv: gl.getAttribLocation(prog, 'a_uv'),
-    color: gl.getAttribLocation(prog, 'a_color'),
-    view: gl.getUniformLocation(prog, 'u_view'),
-    tex: gl.getUniformLocation(prog, 'u_tex'),
-  };
-  gl.uniform1i(loc.tex, 0);
+  // stałe lokalizacje atrybutów -> te same bufory działają z oboma programami
+  const loc = { pos: 0, uv: 1, color: 2 };
+  const programs = {};
+  for (const [name, vs] of [
+    ['sprite', VERT],
+    ['flat', VERT_FLAT],
+  ]) {
+    const prog = program(gl, vs, FRAG);
+    programs[name] = {
+      prog,
+      view: gl.getUniformLocation(prog, 'u_view'),
+      rot: gl.getUniformLocation(prog, 'u_rot'),
+      alpha: gl.getUniformLocation(prog, 'u_alpha'),
+    };
+    gl.useProgram(prog);
+    gl.uniform1i(gl.getUniformLocation(prog, 'u_tex'), 0);
+    gl.uniform1f(programs[name].alpha, 1);
+  }
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.disable(gl.DEPTH_TEST);
@@ -51,7 +78,7 @@ export function createGL(canvas) {
   const ibo = gl.createBuffer();
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-  return { gl, loc };
+  return { gl, loc, programs };
 }
 
 function program(gl, vs, fs) {
@@ -66,6 +93,9 @@ function program(gl, vs, fs) {
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
     gl.attachShader(p, s);
   }
+  gl.bindAttribLocation(p, 0, 'a_pos');
+  gl.bindAttribLocation(p, 1, 'a_uv');
+  gl.bindAttribLocation(p, 2, 'a_color');
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   return p;
@@ -143,6 +173,24 @@ export class QuadBuffer {
     f[o + 17] = u0;
     f[o + 18] = s.v1;
     this.u32[o + 19] = c;
+    this.count++;
+  }
+
+  // czworokąt o dowolnych wierzchołkach: v = [x,y,u,v] x4 (kolejność jak w sprite)
+  quad(v0, v1, v2, v3, color) {
+    if (this.count >= this.capacity) this.grow();
+    const o = this.count * 20;
+    const f = this.f32;
+    const c = color === undefined ? WHITE : color;
+    const vs = [v0, v1, v2, v3];
+    for (let k = 0; k < 4; k++) {
+      const b = o + k * 5;
+      f[b] = vs[k][0];
+      f[b + 1] = vs[k][1];
+      f[b + 2] = vs[k][2];
+      f[b + 3] = vs[k][3];
+      this.u32[b + 4] = c;
+    }
     this.count++;
   }
 

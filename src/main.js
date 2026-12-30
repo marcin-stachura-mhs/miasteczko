@@ -15,6 +15,7 @@ import { Music } from './audio/music.js';
 import { unlockAudio } from './audio/audio.js';
 import { MAP_SIZES } from './config/constants.js';
 import { now } from './core/util.js';
+import { TASKS, taskStats } from './config/tasks.js';
 
 // Punkt startowy: składa moduły w całość i uruchamia pętlę gry.
 function boot() {
@@ -61,8 +62,17 @@ function start(root, canvas, game, storage, atlas) {
       }
     },
     rotate: (dir) => {
-      camera.rotate(dir);
+      tools.cancel();
+      if (renderer.startRotation(dir)) sfx.click();
+    },
+    confirmBuild: () => tools.confirm(),
+    cancelBuild: () => {
+      tools.cancel();
       sfx.click();
+    },
+    openHelp: (toolId) => {
+      sfx.click();
+      dialogs.help(toolId);
     },
     zoom: (f) => camera.zoomAt(f, camera.viewW / 2, camera.viewH / 2),
     setSpeed: (s) => {
@@ -125,6 +135,26 @@ function start(root, canvas, game, storage, atlas) {
 
   // ---------- reakcje na zdarzenia gry ----------
   const ev = game.events;
+  // ---------- zadania-samouczek ----------
+  const checkTasks = () => {
+    if (!game.city || game.taskIndex >= TASKS.length) return;
+    const st = taskStats(game.city, game.population());
+    let done = false;
+    while (game.taskIndex < TASKS.length && TASKS[game.taskIndex].check(st)) {
+      game.taskIndex++;
+      done = true;
+    }
+    if (done) {
+      sfx.fanfare();
+      hud.taskDone();
+      setTimeout(showTask, 1400);
+    }
+  };
+  const showTask = () => hud.showTask(TASKS[game.taskIndex], game.taskIndex + 1, TASKS.length);
+  ev.on('cityChanged', showTask);
+  ev.on('month', checkTasks);
+  ev.on('built', () => setTimeout(checkTasks, 50));
+
   ev.on('cityChanged', () => {
     camera.setMap(game.city.w, game.city.h);
     camera.zoom = window.innerWidth < 600 ? 0.8 : 1;
@@ -223,6 +253,14 @@ function start(root, canvas, game, storage, atlas) {
     last = t;
     if (!paused) game.sim.update(dt);
     renderer.frame(paused ? 0 : dt);
+    const nv = renderer.northVector();
+    hud.setCompass(nv[0], nv[1]);
+    if (tools.pending) {
+      const a = tools.pending.anchor;
+      const sp = camera.worldToScreen(a[0], a[1]);
+      const vp = camera.screenToView(sp[0], sp[1]);
+      hud.positionConfirm(vp[0], vp[1]);
+    }
     // automatyczne obniżenie rozdzielczości na wolnych urządzeniach (np. iPad 4)
     if (pixelRatio > 1 && perfFrames < 240) {
       perfFrames++;

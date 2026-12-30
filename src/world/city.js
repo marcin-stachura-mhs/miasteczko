@@ -68,6 +68,23 @@ export class City {
     return m;
   }
 
+  // 8 sąsiadów: bity 0-3 krawędzie N,E,S,W; bity 4-7 przekątne NE,SE,SW,NW (poza mapą = woda)
+  waterMask8(x, y) {
+    let m = this.waterMask(x, y);
+    const diag = [
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+    ];
+    for (let k = 0; k < 4; k++) {
+      const nx = x + diag[k][0];
+      const ny = y + diag[k][1];
+      if (!this.inBounds(nx, ny) || this.terrain[this.idx(nx, ny)] === TERRAIN.WATER) m |= 16 << k;
+    }
+    return m;
+  }
+
   waterMask(x, y) {
     let m = 0;
     for (let d = 0; d < 4; d++) {

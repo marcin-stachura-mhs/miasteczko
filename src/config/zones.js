@@ -18,8 +18,9 @@ export const ZONE_POLLUTION = {
   3: [0, 12, 26, 45],
 };
 
-// Minimalna wartość terenu (0..255) wymagana do awansu na dany poziom.
-export const LEVEL_LAND_VALUE = [0, 0, 70, 130];
+// Minimalna wartość terenu (0..255) wymagana do awansu na dany poziom (gwiazdki w dymku informacji).
+// Teren bazowo ma ~90; parki, szkoła, szpital i woda podnoszą, dym i przestępczość obniżają.
+export const LEVEL_LAND_VALUE = [0, 0, 60, 115];
 
 export function zoneSprite(zone, level, variant) {
   const variants = ZONE_SPRITES[zone][level - 1];
