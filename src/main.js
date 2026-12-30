@@ -1,0 +1,258 @@
+import './ui/ui.css';
+import { Game } from './game.js';
+import { Camera } from './render/camera.js';
+import { Renderer } from './render/renderer.js';
+import { buildAtlas, thumbnail } from './render/atlas.js';
+import { ToolController } from './input/tools.js';
+import { Gestures } from './input/gestures.js';
+import { Hud } from './ui/hud.js';
+import { Dialogs } from './ui/dialogs.js';
+import { icon } from './ui/icons.js';
+import { minimapDataUrl } from './ui/minimap.js';
+import { Storage } from './save/storage.js';
+import { Sfx } from './audio/sfx.js';
+import { Music } from './audio/music.js';
+import { unlockAudio } from './audio/audio.js';
+import { MAP_SIZES } from './config/constants.js';
+import { now } from './core/util.js';
+
+// Punkt startowy: składa moduły w całość i uruchamia pętlę gry.
+function boot() {
+  const root = document.getElementById('app');
+  const canvas = document.getElementById('gl');
+  const game = new Game();
+  const storage = new Storage(game);
+  Object.assign(game.prefs, storage.prefs());
+
+  preventPageScroll();
+
+  buildAtlas()
+    .then((atlas) => start(root, canvas, game, storage, atlas))
+    .catch((e) => {
+      document.getElementById('loading').innerHTML =
+        '<div style="color:#fff;font:bold 20px sans-serif;padding:20px;text-align:center">Ups! ' + (e && e.message) + '</div>';
+      throw e;
+    });
+}
+
+function start(root, canvas, game, storage, atlas) {
+  const camera = new Camera();
+  const renderer = new Renderer(canvas, game, camera, atlas);
+  const tools = new ToolController(game, camera, renderer);
+  const sfx = new Sfx();
+  const music = new Music();
+  sfx.enabled = game.prefs.sound;
+  let paused = false;
+
+  const thumbCache = {};
+  const thumbs = (name) => thumbCache[name] || (thumbCache[name] = thumbnail(atlas, name, 112));
+
+  const actions = {
+    storage,
+    click: () => sfx.click(),
+    error: () => sfx.error(),
+    setTool: (id) => tools.setTool(id),
+    undo: () => {
+      if (game.editor.undo(game)) {
+        game.sim.refresh();
+        sfx.undo();
+        hud.refresh();
+        renderer.updateWarnings();
+      }
+    },
+    rotate: (dir) => {
+      camera.rotate(dir);
+      sfx.click();
+    },
+    zoom: (f) => camera.zoomAt(f, camera.viewW / 2, camera.viewH / 2),
+    setSpeed: (s) => {
+      game.speed = s;
+      sfx.click();
+    },
+    setPaused: (p) => {
+      paused = p;
+    },
+    openMenu: () => {
+      sfx.click();
+      dialogs.menu();
+    },
+    newCity: (opts) => {
+      game.newCity(opts);
+      autosave();
+    },
+    save: (slot) => storage.save(slot, minimapDataUrl(game.city, 96)),
+    load: (slot) => {
+      try {
+        const st = storage.load(slot);
+        if (st) game.load(st);
+      } catch (e) {
+        sfx.error();
+      }
+    },
+    loadState: (st) => game.load(st),
+    setPref: (key, value) => {
+      game.prefs[key] = value;
+      storage.savePrefs(game.prefs);
+      if (key === 'sound') sfx.enabled = value;
+      if (key === 'music') music.setEnabled(value);
+    },
+    toast: (html) => hud.showToast(html),
+  };
+
+  const hud = new Hud(root, game, actions, thumbs);
+  const dialogs = new Dialogs(root, game, actions, thumbs);
+
+  new Gestures(canvas, {
+    isPanTool: () => tools.isPanTool(),
+    toolStart: (x, y) => {
+      dialogs.hideBubble();
+      tools.start(x, y);
+    },
+    toolMove: (x, y) => tools.move(x, y),
+    toolEnd: (x, y) => tools.end(x, y),
+    toolCancel: () => tools.cancel(),
+    tap: (x, y) => {
+      dialogs.hideBubble();
+      tools.tap(x, y);
+    },
+    pan: (dx, dy) => {
+      dialogs.hideBubble();
+      camera.pan(dx, dy);
+    },
+    zoom: (f, x, y) => camera.zoomAt(f, x, y),
+    hover: (x, y) => tools.hover(x, y),
+  });
+
+  // ---------- reakcje na zdarzenia gry ----------
+  const ev = game.events;
+  ev.on('cityChanged', () => {
+    camera.setMap(game.city.w, game.city.h);
+    camera.zoom = window.innerWidth < 600 ? 0.8 : 1;
+    camera.centerOn(game.city.w / 2, game.city.h / 2);
+    renderer.invalidate();
+    renderer.updateWarnings();
+    hud.refresh();
+  });
+  ev.on('month', () => {
+    renderer.updateWarnings();
+    hud.refresh();
+  });
+  ev.on('year', () => autosave());
+  ev.on('built', (e) => {
+    if (e.kind === 'net') sfx.road();
+    else if (e.kind === 'zone') sfx.zone();
+    else if (e.kind === 'bulldoze') sfx.bulldoze();
+    else sfx.build();
+    renderer.updateWarnings();
+    hud.refresh();
+  });
+  ev.on('buildFailed', (e) => {
+    sfx.error();
+    if (e.reason === 'money') hud.showToast(icon('coin', 32) + icon('close', 28), null, 1800);
+    if (e.reason === 'water') hud.showToast(icon('water', 32) + icon('close', 28), null, 1800);
+  });
+  ev.on('grow', (cells) => {
+    renderer.addSparkles(cells);
+    sfx.grow();
+  });
+  ev.on('milestone', (m) => {
+    sfx.fanfare();
+    dialogs.celebrate(m);
+  });
+  ev.on('disaster', (d) => {
+    sfx.alarm();
+    const x = d.i != null ? d.i % game.city.w : d.x;
+    const y = d.i != null ? Math.floor(d.i / game.city.w) : d.y;
+    hud.showToast(icon(d.type === 'fire' ? 'fireIcon' : 'tornado', 36) + icon('eye', 32), () => camera.centerOn(x + 0.5, y + 0.5), 6000);
+  });
+  ev.on('inspect', (e) => dialogs.inspect(e.x, e.y, e.px, e.py));
+
+  function autosave() {
+    if (game.city) storage.save('auto', minimapDataUrl(game.city, 96));
+  }
+  window.addEventListener('pagehide', autosave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) autosave();
+  });
+
+  // ---------- dźwięk (iOS wymaga gestu) ----------
+  const unlock = () => {
+    unlockAudio();
+    if (game.prefs.music) music.setEnabled(true);
+    window.removeEventListener('touchend', unlock);
+    window.removeEventListener('mouseup', unlock);
+  };
+  window.addEventListener('touchend', unlock);
+  window.addEventListener('mouseup', unlock);
+
+  // ---------- rozmiar ekranu i jakość ----------
+  let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const resize = () => {
+    renderer.resize(window.innerWidth, window.innerHeight, pixelRatio);
+    camera.clampPosition();
+  };
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 300));
+  resize();
+
+  // ---------- start: autozapis albo nowe miasto ----------
+  let loaded = false;
+  try {
+    const st = storage.load('auto');
+    if (st) {
+      game.load(st);
+      loaded = true;
+    }
+  } catch (e) {
+    loaded = false;
+  }
+  if (!loaded) {
+    game.newCity({ size: MAP_SIZES.M });
+    dialogs.newCity(true);
+  }
+  const loading = document.getElementById('loading');
+  loading.parentNode.removeChild(loading);
+
+  // ---------- pętla ----------
+  let last = now();
+  let perfFrames = 0;
+  let perfTime = 0;
+  const loop = () => {
+    const t = now();
+    const dt = Math.min(0.1, (t - last) / 1000);
+    last = t;
+    if (!paused) game.sim.update(dt);
+    renderer.frame(paused ? 0 : dt);
+    // automatyczne obniżenie rozdzielczości na wolnych urządzeniach (np. iPad 4)
+    if (pixelRatio > 1 && perfFrames < 240) {
+      perfFrames++;
+      perfTime += dt;
+      if (perfFrames === 240 && perfTime / 240 > 0.03) {
+        pixelRatio = 1;
+        resize();
+      }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+
+  if (typeof __DEV__ !== 'undefined' && __DEV__) window.__game = { game, camera, renderer, tools };
+}
+
+// Blokuje przewijanie/odbijanie strony na iOS poza przewijanymi panelami.
+function preventPageScroll() {
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      let n = e.target;
+      while (n && n !== document.body) {
+        if (n.classList && (n.classList.contains('toolbar') || n.classList.contains('modal') || n.tagName === 'TEXTAREA')) return;
+        n = n.parentNode;
+      }
+      e.preventDefault();
+    },
+    { passive: false }
+  );
+}
+
+boot();

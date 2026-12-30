@@ -1,0 +1,121 @@
+// Testy logiki gry (bez przeglądarki): node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { City } from '../src/world/city.js';
+import { Editor } from '../src/world/editor.js';
+import { lPath, rect } from '../src/world/paths.js';
+import { computePower } from '../src/sim/power.js';
+import { computeAccess } from '../src/sim/network.js';
+import { computeDemand } from '../src/sim/zones.js';
+import { encodeLayer, decodeLayer, serialize, deserialize } from '../src/save/serialize.js';
+import { createRng } from '../src/core/rng.js';
+import { NET, ZONE, TERRAIN } from '../src/config/constants.js';
+
+const fakeGame = (city) => ({ settings: { budget: true }, money: 100000, spend(c) { this.money -= c; } });
+
+test('lPath: trasa w kształcie L, bez duplikatów, w obie strony', () => {
+  const p = lPath(0, 0, 3, 2, true);
+  assert.deepEqual(p, [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [3, 2]]);
+  const q = lPath(3, 2, 0, 0, false);
+  assert.equal(q.length, 6);
+  assert.deepEqual(q[q.length - 1], [0, 0]);
+  assert.equal(rect(2, 2, 0, 0).length, 9);
+});
+
+test('edytor: droga, strefa, budynek i cofanie z refundacją', () => {
+  const c = new City(10, 10);
+  const ed = new Editor(c);
+  const g = fakeGame(c);
+  ed.apply(ed.planNet([c.idx(0, 0), c.idx(1, 0)], NET.ROAD), g);
+  assert.equal(c.net[c.idx(1, 0)], NET.ROAD);
+  ed.apply(ed.planZone([c.idx(1, 1)], ZONE.R), g);
+  assert.equal(c.zone[c.idx(1, 1)], ZONE.R);
+  const plan = ed.planBuilding(4, 4, 'police');
+  assert.equal(plan.ok, true);
+  ed.apply(plan, g);
+  assert.equal(c.anchor[c.idx(5, 5)], c.idx(4, 4));
+  // budynek nie może nachodzić na inny
+  assert.equal(ed.planBuilding(5, 5, 'police').ok, false);
+  const before = g.money;
+  ed.undo(g);
+  assert.equal(c.anchor[c.idx(5, 5)], -1);
+  assert.ok(g.money > before, 'cofnięcie zwraca pieniądze');
+});
+
+test('edytor: linia energetyczna nie kasuje strefy', () => {
+  const c = new City(5, 5);
+  const ed = new Editor(c);
+  ed.apply(ed.planZone([c.idx(2, 2)], ZONE.C), null);
+  const plan = ed.planNet([c.idx(1, 2), c.idx(2, 2), c.idx(3, 2)], NET.WIRE);
+  ed.apply(plan, null);
+  assert.equal(c.zone[c.idx(2, 2)], ZONE.C);
+  assert.equal(c.net[c.idx(1, 2)], NET.WIRE);
+});
+
+test('port wymaga wody obok', () => {
+  const c = new City(10, 10);
+  const ed = new Editor(c);
+  assert.equal(ed.planBuilding(2, 2, 'port').ok, false);
+  c.terrain[c.idx(5, 3)] = TERRAIN.WATER;
+  assert.equal(ed.planBuilding(2, 2, 'port').ok, true);
+});
+
+test('prąd płynie przez drogi i strefy, z limitem mocy elektrowni', () => {
+  const c = new City(12, 3);
+  const ed = new Editor(c);
+  ed.apply(ed.planBuilding(0, 0, 'wind'), null); // 40 jednostek
+  ed.apply(ed.planNet([c.idx(1, 0), c.idx(2, 0)], NET.ROAD), null);
+  const zoneCells = [];
+  for (let x = 3; x < 12; x++) zoneCells.push(c.idx(x, 0));
+  ed.apply(ed.planZone(zoneCells, ZONE.R), null);
+  for (const i of zoneCells) c.level[i] = 3; // 9 pól x 3 = 27
+  let p = computePower(c);
+  assert.equal(p.short, false);
+  assert.equal(c.powered[c.idx(11, 0)], 1);
+  for (let y = 1; y < 3; y++) for (let x = 3; x < 12; x++) {
+    c.zone[c.idx(x, y)] = ZONE.R;
+    c.level[c.idx(x, y)] = 3;
+  }
+  p = computePower(c);
+  assert.equal(p.short, true, 'za mało prądu dla 27 pól');
+});
+
+test('dojazd: do 3 pól od drogi', () => {
+  const c = new City(10, 1);
+  c.net[0] = NET.ROAD;
+  computeAccess(c);
+  assert.equal(c.access[3], 1);
+  assert.equal(c.access[4], 0);
+});
+
+test('popyt: puste miasto chce mieszkańców, wysokie podatki go obniżają', () => {
+  const stats = { residents: 0, cJobs: 0, iJobs: 0, boosts: {} };
+  assert.ok(computeDemand(stats, 7, true).R > 0.5);
+  assert.ok(computeDemand(stats, 20, true).R < computeDemand(stats, 7, true).R);
+});
+
+test('zapis: RLE i pełny zapis/odczyt', () => {
+  const a = new Uint8Array(1000);
+  a.fill(7, 100, 900);
+  a[5] = 3;
+  const b = new Uint8Array(1000);
+  decodeLayer(encodeLayer(a), b);
+  assert.deepEqual(b, a);
+
+  const c = new City(8, 8);
+  const ed = new Editor(c);
+  ed.apply(ed.planBuilding(1, 1, 'school'), null);
+  c.zone[c.idx(6, 6)] = ZONE.I;
+  c.level[c.idx(6, 6)] = 2;
+  const game = {
+    city: c, name: 'Test', seed: 42, rng: createRng(42), money: 1234, taxRate: 9, year: 3, month: 4,
+    milestone: 1, settings: { budget: true, disasters: false, problems: true }, population: () => 0,
+  };
+  const json = JSON.parse(JSON.stringify(serialize(game)));
+  const st = deserialize(json);
+  assert.equal(st.city.anchor[st.city.idx(2, 2)], st.city.idx(1, 1));
+  assert.equal(st.city.level[st.city.idx(6, 6)], 2);
+  assert.equal(st.money, 1234);
+  assert.equal(st.settings.problems, true);
+  assert.throws(() => deserialize({ format: 'cos-innego' }));
+});

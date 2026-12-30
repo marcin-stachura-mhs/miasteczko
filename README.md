@@ -1,0 +1,77 @@
+# Miasteczko
+
+Prosta gra w budowanie miasta w duchu klasycznych city-builderów, zrobiona z myślą o dzieciach
+i ekranach dotykowych. Działa w przeglądarce (WebGL 1) od iPada 4 (iOS 10.3) po współczesne iPhone'y.
+
+## Uruchomienie
+
+```bash
+npm install
+npm run dev      # serwer z podglądem na żywo: http://localhost:5173 (adres w sieci lokalnej wypisuje się w konsoli – otwórz go na iPadzie)
+npm run build    # gotowa gra w dist/ (statyczne pliki – wystarczy wrzucić na GitHub Pages / dowolny hosting)
+npm test         # testy logiki (symulacja, edytor, zapis)
+```
+
+Na iPadzie: otwórz stronę w Safari → „Udostępnij” → „Dodaj do ekranu początkowego”. Gra uruchomi się wtedy na pełnym ekranie.
+
+## Sterowanie
+
+- **1 palec**: wybrane narzędzie. Drogi, tory i linie przeciąga się jednym ruchem (trasa w kształcie litery L, jak w Transport Tycoon). Strefy, drzewa, wodę i burzenie zaznacza się prostokątem. Budynek stawia się stuknięciem albo przeciągnięciem „ducha”.
+- **2 palce**: przesuwanie i przybliżanie mapy.
+- **Rączka**: przesuwanie jednym palcem, a stuknięcie pokazuje informacje o polu.
+- **↶**: cofnięcie ostatniej budowy (z refundacją pieniędzy).
+- **⟲ / ⟳**: obrót widoku o 90°, żeby zajrzeć za wysokie budynki.
+
+## Tryb dla dzieci
+
+W „Nowym mieście” i w menu są trzy przełączniki:
+
+- **Pieniądze**: wyłączone oznacza nieskończony budżet, bez podatków i kosztów.
+- **Katastrofy**: pożary i tornada.
+- **Kłopoty**: przestępczość, wpływ zanieczyszczeń i podupadanie budynków.
+
+Domyślnie wszystkie trzy są wyłączone.
+
+Uproszczenie względem klasyka: drogi przewodzą prąd, więc linie energetyczne są potrzebne tylko przez pusty teren.
+
+## Zapis
+
+- Autozapis co rok gry i przy zamknięciu karty, do tego 4 sloty w `localStorage`.
+- **Eksport/Import** do pliku JSON. Na iOS 10 nie da się pobrać pliku, więc jest też pole tekstowe z przyciskiem „Kopiuj” i wklejaniem przy imporcie.
+
+## Struktura kodu
+
+```
+src/
+  config/   stałe, definicje budynków, stref i narzędzi (tu dodaje się nowe rzeczy)
+  core/     zdarzenia, RNG, drobne narzędzia
+  world/    stan mapy (City), generator terenu, Editor (plan → wykonanie → cofnij), trasy L/prostokąty
+  sim/      symulacja: dojazd, prąd, wpływy (zanieczyszczenia, policja, wartość terenu), strefy, budżet, katastrofy
+  render/   WebGL: atlas tekstur, wsadowe rysowanie, kamera izometryczna z obrotem, ruch aut, proceduralne kafle
+  input/    gesty (touch + mysz, bez Pointer Events – iOS 10) i kontroler narzędzi
+  ui/       HUD, okna, ikony SVG, style
+  audio/    efekty syntezowane w WebAudio + generatywna, spokojna muzyczka
+  save/     serializacja (RLE + base64) i localStorage
+```
+
+Moduły komunikują się przez `game.events`, a symulacja nie wie nic o renderowaniu ani o UI.
+
+### Zgodność z iPadem 4 (Safari 10.1)
+
+- esbuild buduje jeden plik IIFE z targetem `safari10.1`.
+- Bez Pointer Events, flex `gap`, `inset` i `Object.values`.
+- WebGL 1 z indeksami Uint16, atlas 2048×2048.
+- Na wolnych urządzeniach rozdzielczość renderowania spada automatycznie do 1×.
+
+## Grafiki (Codex)
+
+- Kafle łączące się z sąsiadami (drogi, tory, linie, brzegi, strefy) są rysowane w kodzie: `src/render/painters.js`.
+- Budynki i drzewa to PNG generowane przez Codex CLI:
+
+```bash
+python3 tools/codex_gen.py res1_a com2_b        # nowe grafiki wg art/sprites.json (styl: art/reference/style_ref.png)
+python3 tools/codex_gen.py --fix res1_a "dach ma być niebieski"   # poprawka: Codex dostaje obecny plik jako referencję
+npm run sprites                                  # art/raw → public/assets/sprites (przycięcie, skala, wyrównanie)
+```
+
+Brakujące PNG gra zastępuje automatycznie proceduralnymi budynkami zapasowymi.
