@@ -19,6 +19,16 @@
     <canvas id="gl"></canvas>
     <div id="loading"><div class="spinner"></div></div>
   </div>
+  <script>
+    // ES5 celowo: łapie też błędy składni game.js na starym Safari i pokazuje je na ekranie (iPad nie ma konsoli pod ręką)
+    window.onerror = function (msg, src, line, col) {
+      var box = document.getElementById('err') || document.createElement('pre');
+      box.id = 'err';
+      box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99;margin:0;padding:10px;background:#b71c1c;color:#fff;font:12px monospace;white-space:pre-wrap;max-height:40%;overflow:auto';
+      box.textContent += msg + '\n  ' + (src || '').split('/').pop() + ':' + line + ':' + col + '\n  ' + navigator.userAgent + '\n';
+      document.body.appendChild(box);
+    };
+  </script>
   <script src="game.js"></script>
 </body>
 </html>
