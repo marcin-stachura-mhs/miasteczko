@@ -111,6 +111,7 @@ export class Hud {
     const bottom = el('div', 'bottom', this.root);
     this.drawer = el('div', 'panel drawer', bottom);
     const dock = el('div', 'panel dock', bottom);
+    dock.style.setProperty('--dock-n', String(CATEGORIES.length + 1));
     this.undoBtn = btn(dock, 'btn dock-btn undo', 'undo', () => this.actions.undo());
     el('i', 'divider', dock);
     const cats = el('div', 'dock-cats', dock);

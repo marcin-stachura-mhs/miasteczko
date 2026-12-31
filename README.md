@@ -1,7 +1,15 @@
-# Miasteczko
+# Simple City Simulator
 
-Prosta gra w budowanie miasta w duchu klasycznych city-builderów, zrobiona z myślą o dzieciach
-i ekranach dotykowych. Działa w przeglądarce (WebGL 1) od iPada 4 (iOS 10.3) po współczesne iPhone'y.
+Darmowa, prosta gra w budowanie miasta, zrobiona z myślą o dzieciach i ekranach dotykowych
+(tablety, telefony). Zamiast tekstu są ikony, a pieniądze, katastrofy i kłopoty można wyłączyć.
+Działa w przeglądarce (WebGL 1) od iPada 4 (iOS 10.3) po współczesne iPhone'y.
+
+Gra jest inspirowana klasycznym SimCity z 1989 roku. Nie jest związana z Electronic Arts ani Maxis;
+SimCity jest znakiem towarowym Electronic Arts. Styl „Bajkowy” ma własne grafiki, styl „Klasyczny”
+używa grafik OpenGFX (GPL v2), a dźwięki pochodzą z OpenSFX (CC BY-SA 3.0) – oba zestawy z projektu OpenTTD.
+
+Wcześniej gra nazywała się „Miasteczko”; adres strony, klucze zapisów i format plików JSON zostały bez zmian,
+żeby nie zgubić zapisanych miast.
 
 **Zagraj:** https://marcin-stachura-mhs.github.io/miasteczko/ – na iPhonie/iPadzie „Udostępnij → Do ekranu początkowego”.
 Każdy push do `main` buduje i publikuje grę automatycznie (`.github/workflows/pages.yml`); gra sama wykryje nową wersję.

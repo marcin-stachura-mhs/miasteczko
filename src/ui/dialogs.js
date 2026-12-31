@@ -67,6 +67,7 @@ export class Dialogs {
       bigButton(grid, 'exportFile', 'Eksport', () => this.exportDialog());
       bigButton(grid, 'importFile', 'Import', () => this.importDialog());
       if (!isStandalone()) bigButton(grid, 'fullscreen', 'Pełny ekran', () => this.actions.toggleFullscreen());
+      bigButton(grid, 'star', 'O grze', () => this.about());
 
       // styl grafiki: bajkowy (domyślny) albo klasyczny (OpenGFX); zmiana = zapis i ponowne uruchomienie
       title(box, 'Styl grafiki', true);
@@ -112,10 +113,25 @@ export class Dialogs {
       }
       const off = { ready: 'offline ✓', downloading: 'pobieram do offline…', error: 'offline: błąd', unsupported: 'offline niedostępny', off: 'offline wyłączony (dev)' };
       el('div', 'version', box).textContent =
-        'Miasteczko · wersja ' + (typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev') + ' · ' +
+        'Simple City Simulator · wersja ' + (typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev') + ' · ' +
         (off[offlineState.status] || '') + (offlineState.detail ? ' (' + offlineState.detail + ')' : '');
       el('div', 'version', box).textContent =
         'Dźwięki: OpenSFX (OpenTTD), CC BY-SA 3.0' + (g.prefs.classic ? ' · Grafiki klasyczne: OpenGFX (OpenTTD), GPL v2' : '');
+    });
+  }
+
+  // O grze: skąd pomysł, czyje grafiki i dźwięki (dla dorosłych – dziecko i tak klika ikonki)
+  about() {
+    this.open((box) => {
+      title(box, 'Simple City Simulator');
+      [
+        'Darmowa, prosta gra w budowanie miasta na tablety i telefony. Ma być przyjazna dla dzieci: zamiast tekstu są ikony, a pieniądze, katastrofy i kłopoty można wyłączyć.',
+        'Gra jest inspirowana klasycznym SimCity z 1989 roku. Nie jest związana z Electronic Arts ani Maxis. SimCity jest znakiem towarowym Electronic Arts.',
+        'Styl „Bajkowy” ma własne grafiki. Styl „Klasyczny” używa grafik OpenGFX (GPL v2), a dźwięki pochodzą z OpenSFX (CC BY-SA 3.0). Oba zestawy są z projektu OpenTTD.',
+      ].forEach((text) => (el('p', 'info-lead', box).textContent = text));
+      const grid = el('div', 'grid', box);
+      bigButton(grid, 'menu', 'Menu', () => this.menu());
+      bigButton(grid, 'play', 'Graj', () => this.close());
     });
   }
 
@@ -128,7 +144,7 @@ export class Dialogs {
       [
         ['share', 'Stuknij przycisk Udostępnij w Safari.'],
         ['addHome', 'Wybierz „Do ekranu początkowego” i stuknij „Dodaj”.'],
-        ['star', 'Uruchamiaj Miasteczko z nowej ikonki.'],
+        ['star', 'Uruchamiaj grę z nowej ikonki „Simple City”.'],
       ].forEach(([ic, text], k) => {
         el('div', 'guide-step', steps).innerHTML = '<span class="num">' + (k + 1) + '</span>' + icon(ic, 36) + '<span>' + text + '</span>';
       });

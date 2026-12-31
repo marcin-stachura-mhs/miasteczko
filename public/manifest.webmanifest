@@ -1,7 +1,7 @@
 {
-  "name": "Miasteczko",
-  "short_name": "Miasteczko",
-  "description": "Buduj swoje miasteczko – gra dla dzieci na ekrany dotykowe.",
+  "name": "Simple City Simulator",
+  "short_name": "Simple City",
+  "description": "Darmowa, prosta gra w budowanie miasta dla dzieci na tablety i telefony. Inspirowana klasycznym SimCity; niezwiązana z Electronic Arts.",
   "lang": "pl",
   "start_url": "./",
   "scope": "./",

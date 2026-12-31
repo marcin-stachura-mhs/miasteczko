@@ -222,6 +222,9 @@ svg { display: block; }
 .dock { display: flex; align-items: center; max-width: calc(100% - 2 * var(--edge)); padding: var(--pad); }
 .dock-cats { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .dock-btn { margin-right: 2px; }
+/* wąski ekran w pionie: przyciski docku zwężają się, żeby wszystkie (ze spychaczem) były widoczne.
+   --dock-n ustawia hud.js; stare Safari bez min() zostaje przy var(--btn). */
+.dock-btn { width: min(var(--btn), calc((100vw - 2 * var(--edge) - 2 * var(--pad) - 12px) / var(--dock-n, 9) - 2px)); }
 .dock-btn:last-child { margin-right: 0; }
 .dock-btn.pulse { -webkit-animation: pulse 0.6s ease-in-out 5; animation: pulse 0.6s ease-in-out 5; }
 @-webkit-keyframes pulse { 50% { -webkit-transform: scale(1.18); box-shadow: 0 0 0 5px var(--accent); } }
