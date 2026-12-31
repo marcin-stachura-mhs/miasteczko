@@ -30,6 +30,35 @@ MAX_H = {1: 360, 2: 420, 3: 480, 4: 560}  # bezpiecznik rozmiaru atlasu
 TREE_SCALE = 0.6
 
 
+def breathing_scale(spec):
+    """Budynki stref są pomniejszane wokół środka działki, żeby sąsiednie nie sklejały się "szyba w szybę".
+    Wolne miejsce wypełnia podłoże działki rysowane przez grę (trawnik / kostka / beton)."""
+    name = spec["name"]
+    if not spec.get("plate", True):
+        return 1.0
+    if name[:3] in ("res", "com", "ind"):
+        return 0.86 if spec.get("tall") else 0.8
+    if name in ("park", "playground", "solar", "wind"):
+        return 1.0
+    return 0.92
+
+
+def breathe(out, spec):
+    k = breathing_scale(spec)
+    if k >= 1.0:
+        return out
+    w, h = out.size
+    dh = spec["size"] * TILE / 2  # wysokość rombu podstawy
+    nw, nh = max(1, round(w * k)), max(1, round(h * k))
+    small = out.resize((nw, nh), Image.LANCZOS)
+    canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    # środek rombu podstawy zostaje w tym samym miejscu
+    ox = round(w / 2 - nw / 2)
+    oy = round((h - dh / 2) - (nh - dh * k / 2))
+    canvas.alpha_composite(small, (ox, oy))
+    return canvas
+
+
 def clean_alpha(im):
     r, g, b, a = im.split()
     a = a.point(lambda v: 0 if v < 40 else (255 if v > 220 else v))
@@ -86,6 +115,7 @@ def process(spec, templates=None):
     if templates and os.path.exists(iso):
         out = process_iso(spec, iso, templates)
         if out is not None:
+            out = breathe(out, spec)
             out.save(os.path.join(OUT, name + ".png"), optimize=True)
             print("  %-12s %dx%d  (szablon)" % (name, out.width, out.height))
             return True
@@ -116,24 +146,30 @@ def process(spec, templates=None):
         base = 26  # odległość środka kafla od dołu obrazu (32 px) minus trochę na cień pnia
         out = Image.new("RGBA", (TILE, th + base), (0, 0, 0, 0))
         out.alpha_composite(tree, ((TILE - tw) // 2, 0))
+    out = breathe(out, spec)
     out.save(os.path.join(OUT, name + ".png"), optimize=True)
     print("  %-12s %dx%d" % (name, out.width, out.height))
     return True
 
 
 def app_icon():
-    house = os.path.join(OUT, "res1_a.png")
-    if not os.path.exists(house):
+    """Ikony aplikacji (ekran początkowy iOS 180 px, PWA 192/512 px) z domku res1_a – z surowej grafiki dla ostrości."""
+    src = os.path.join(RAW_ISO, "res1_a.png")
+    if not os.path.exists(src):
+        src = os.path.join(OUT, "res1_a.png")
+    if not os.path.exists(src):
         return
-    size = 180
-    bg = Image.new("RGBA", (size, size), (120, 200, 95, 255))
-    sky = Image.new("RGBA", (size, size // 2), (140, 205, 245, 255))
-    bg.alpha_composite(sky, (0, 0))
-    im = Image.open(house).convert("RGBA")
-    im.thumbnail((150, 150), Image.LANCZOS)
-    bg.alpha_composite(im, ((size - im.width) // 2, size - im.height - 12))
-    bg.convert("RGB").save(os.path.join(ROOT, "public", "assets", "icon-180.png"), optimize=True)
-    print("  ikona aplikacji")
+    house = clean_alpha(Image.open(src).convert("RGBA"))
+    house = remove_guides(house).crop(house.getchannel("A").getbbox())
+    for size in (180, 192, 512):
+        bg = Image.new("RGBA", (size, size), (120, 200, 95, 255))
+        sky = Image.new("RGBA", (size, size // 2), (140, 205, 245, 255))
+        bg.alpha_composite(sky, (0, 0))
+        im = house.copy()
+        im.thumbnail((int(size * 0.8), int(size * 0.8)), Image.LANCZOS)
+        bg.alpha_composite(im, ((size - im.width) // 2, size - im.height - size // 12))
+        bg.convert("RGB").save(os.path.join(ROOT, "public", "assets", "icon-%d.png" % size), optimize=True)
+    print("  ikony aplikacji 180/192/512")
 
 
 def main():

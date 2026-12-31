@@ -9,6 +9,8 @@ import { SMOKE } from '../config/effects.js';
 const HW = TILE_W / 2;
 const HH = TILE_H / 2;
 const TREE_SPRITES = ['tree_a', 'tree_b', 'tree_c'];
+// budynki stojące na trawie (pod resztą rysujemy kostkę)
+const GREEN_LOTS = { park: true, playground: true, wind: true, solar: true };
 
 const OK_COLOR = packColor(0.3, 1, 0.45, 0.5);
 const BAD_COLOR = packColor(1, 0.25, 0.2, 0.55);
@@ -171,7 +173,8 @@ export class Renderer {
         else if (e1 && e2 && !(diag & (1 << k))) out.push('shore_o' + k);
       }
     } else if (c.rubble[i]) out.push('rubble');
-    else if (c.zone[i] && c.anchor[i] < 0) out.push('zone_' + c.zone[i]);
+    else if (c.zone[i] && c.anchor[i] < 0) out.push((c.level[i] ? 'lot_' : 'zone_') + c.zone[i]);
+    else if (c.anchor[i] >= 0 && !GREEN_LOTS[BUILDINGS[c.bld[c.anchor[i]]].key]) out.push('lot_2');
     else out.push('grass_' + (hash2(x, y) % 3));
     return out;
   }

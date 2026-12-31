@@ -62,6 +62,16 @@ export class Hud {
       return fill;
     });
     this.date = el('div', 'seg date', bar);
+    // każdy segment po stuknięciu wyjaśnia, co pokazuje
+    [
+      [this.money, 'money'],
+      [this.pop, 'pop'],
+      [rci, 'rci'],
+      [this.date, 'date'],
+    ].forEach(([seg, kind]) => {
+      seg.classList.add('tappable');
+      seg.addEventListener('click', () => this.actions.openInfo(kind));
+    });
 
     const right = el('div', 'panel topbar-right', this.root);
     this.speedBtns = ['pause', 'play', 'fast'].map((name, s) => {

@@ -64,6 +64,7 @@ export class Dialogs {
       bigButton(grid, 'load', 'Wczytaj', () => this.slots('load'));
       bigButton(grid, 'exportFile', 'Eksport', () => this.exportDialog());
       bigButton(grid, 'importFile', 'Import', () => this.importDialog());
+      if (!isStandalone()) bigButton(grid, 'fullscreen', 'Pełny ekran', () => this.actions.toggleFullscreen());
 
       title(box, 'Ustawienia', true);
       const toggles = el('div', 'grid', box);
@@ -101,6 +102,23 @@ export class Dialogs {
             '<span class="plus">+' + formatNumber(b.income) + '</span> <span class="minus">−' + formatNumber(b.expense) + '</span> / mies.';
         }
       }
+      el('div', 'version', box).textContent = 'Miasteczko · wersja ' + (typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev');
+    });
+  }
+
+  // iPhone/iPad bez Fullscreen API: pełny ekran i gra offline przez "Do ekranu początkowego"
+  installHelp() {
+    this.open((box) => {
+      title(box, 'Pełny ekran');
+      el('p', 'info-lead', box).textContent = 'Dodaj grę do ekranu początkowego – uruchomi się na pełnym ekranie i zadziała bez internetu.';
+      const steps = el('div', 'guide', box);
+      [
+        ['share', 'Stuknij przycisk Udostępnij w Safari.'],
+        ['addHome', 'Wybierz „Do ekranu początkowego” i stuknij „Dodaj”.'],
+        ['star', 'Uruchamiaj Miasteczko z nowej ikonki.'],
+      ].forEach(([ic, text], k) => {
+        el('div', 'guide-step', steps).innerHTML = '<span class="num">' + (k + 1) + '</span>' + icon(ic, 36) + '<span>' + text + '</span>';
+      });
     });
   }
 
@@ -250,6 +268,69 @@ export class Dialogs {
     }
   }
 
+  // ---------- wyjaśnienie wskaźników górnego paska ----------
+
+  info(kind) {
+    const g = this.game;
+    const st = g.stats || { residents: 0, cJobs: 0, iJobs: 0, boosts: {} };
+    this.open((box) => {
+      if (kind === 'rci') {
+        title(box, 'Kto chce przyjechać?');
+        const p = el('p', 'info-lead', box);
+        p.textContent = 'Słupki pokazują, czego miasto teraz potrzebuje. Im wyższy słupek, tym więcej chętnych.';
+        const d = g.demand || { R: 0, C: 0, I: 0 };
+        const rows = [
+          ['zoneR', 'Domy', d.R, 'Ludzie chcą się wprowadzić – zaznacz więcej domów.', 'Brakuje pracy – dodaj sklepy albo fabryki.', '#36b24a'],
+          ['zoneC', 'Sklepy', d.C, 'Sklepy chcą się otworzyć – zaznacz miejsce na sklepy.', 'Za mało mieszkańców dla sklepów – dodaj domy.', '#2f8ff0'],
+          ['zoneI', 'Fabryki', d.I, 'Fabryki chcą się otworzyć – zaznacz fabryki.', 'Za mało ludzi do pracy – dodaj domy.', '#f2a516'],
+        ];
+        for (const [ic, name, v, up, down, color] of rows) {
+          const r = el('div', 'demand-row', box);
+          const pct = Math.round(Math.max(0, v) * 100);
+          r.innerHTML =
+            '<div class="demand-icon">' + icon(ic, 40) + '</div><div class="demand-body"><b>' + name + ' – ' + demandWord(v) + '</b>' +
+            '<div class="demand-track"><div style="width:' + pct + '%;background:' + color + '"></div></div>' +
+            '<span>' + (v > 0.05 ? up : v < -0.05 ? down : 'Jest w sam raz.') + '</span></div>';
+        }
+        const needs = [];
+        if (st.residents > 2500 && !st.boosts.R) needs.push('stadionu (więcej domów)');
+        if (st.cJobs > 900 && !st.boosts.C) needs.push('lotniska (więcej sklepów)');
+        if (st.iJobs > 900 && !st.boosts.I) needs.push('portu (więcej fabryk)');
+        if (needs.length) el('p', 'info-note', box).textContent = 'Miasto potrzebuje ' + needs.join(', ') + '!';
+      } else if (kind === 'money') {
+        title(box, 'Pieniądze');
+        if (!g.settings.budget) {
+          el('p', 'info-lead', box).textContent =
+            'Tryb zabawy: pieniądze się nie kończą, możesz budować do woli. Prawdziwe pieniądze włączysz w menu (Pieniądze).';
+        } else {
+          const b = g.lastBudget || { income: 0, expense: 0 };
+          infoRows(box, [
+            ['coin', 'W kasie', formatNumber(g.money)],
+            ['plus', 'Podatki co miesiąc', '+' + formatNumber(b.income)],
+            ['minus', 'Utrzymanie co miesiąc', '−' + formatNumber(b.expense)],
+            ['tax', 'Podatek', g.taxRate + '%'],
+          ]);
+          el('p', 'info-note', box).textContent = 'Wyższy podatek daje więcej pieniędzy, ale mniej ludzi chce się wprowadzić.';
+        }
+      } else if (kind === 'pop') {
+        title(box, 'Mieszkańcy');
+        const pw = g.power || { supply: 0, used: 0 };
+        infoRows(box, [
+          ['person', 'Mieszkańcy', formatNumber(st.residents)],
+          ['zoneC', 'Praca w sklepach', formatNumber(st.cJobs)],
+          ['zoneI', 'Praca w fabrykach', formatNumber(st.iJobs)],
+          ['power', 'Prąd: zużyty / dostępny', formatNumber(pw.used) + ' / ' + formatNumber(pw.supply)],
+        ]);
+        if (st.unpowered) el('p', 'info-note', box).textContent = 'Bez prądu: ' + st.unpowered + ' działek. Postaw elektrownię albo połącz je drogą.';
+      } else {
+        title(box, 'Czas');
+        el('p', 'info-lead', box).textContent =
+          'Rok ' + g.year + ', miesiąc ' + (g.month + 1) + '. Kółko pokazuje, ile minęło z bieżącego roku. ' +
+          'Przyciski w prawym górnym rogu: pauza, zwykła prędkość i szybko.';
+      }
+    });
+  }
+
   // ---------- pomoc ----------
 
   help(toolId) {
@@ -338,6 +419,26 @@ export class Dialogs {
     }
     layer.addEventListener('click', () => layer.parentNode && layer.parentNode.removeChild(layer));
     setTimeout(() => layer.parentNode && layer.parentNode.removeChild(layer), 4200);
+  }
+}
+
+export function isStandalone() {
+  return !!(navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches));
+}
+
+function demandWord(v) {
+  if (v > 0.6) return 'bardzo dużo chętnych';
+  if (v > 0.25) return 'dużo chętnych';
+  if (v > 0.05) return 'trochę chętnych';
+  if (v < -0.05) return 'nikt nie chce';
+  return 'w sam raz';
+}
+
+function infoRows(box, rows) {
+  const list = el('div', 'info-rows', box);
+  for (const [ic, label, value] of rows) {
+    el('div', 'info-row', list).innerHTML = icon(ic, 30) + '<span>' + label + '</span><b>' + value + '</b>';
   }
 }
 

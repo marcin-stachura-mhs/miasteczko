@@ -58,31 +58,37 @@ ISO_RULES = """GEOMETRY – the most important part, follow it exactly:
 OUTPUT: remove every magenta line from the result, fully transparent background (real alpha), nothing outside the object."""
 
 
-def generate_iso(names):
+def generate_iso(names, workers=4):
+    """Każda grafika to osobne wywołanie Codexa; kilka naraz w wątkach."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    os.makedirs(RAW_ISO, exist_ok=True)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        codes = list(pool.map(generate_iso_one, names))
+    return 1 if any(codes) else 0
+
+
+def generate_iso_one(n):
     spec = load_spec()
     by_name = {s["name"]: s for s in spec["sprites"]}
-    os.makedirs(RAW_ISO, exist_ok=True)
-    code = 0
-    for n in names:
-        s = by_name[n]
-        tpl = os.path.join(TEMPLATES, template_for(s) + ".png")
-        current = os.path.join(RAW, n + ".png")
-        images = [tpl] + ([current] if os.path.exists(current) else [])
-        tree = not s.get("plate", True)
-        prompt = (
-            "Use your built-in image generation tool to create ONE game sprite by drawing it ON the first attached image "
-            "(an isometric construction template with magenta guide lines).\n\n"
-            + ISO_RULES
-            + ("\nThis is a tree: no ground lot; the trunk stands on the centre of the diamond and follows the vertical magenta axis; "
-               "the crown may be wider than the diamond." if tree else "")
-            + f"\n\nCONTENT: {s['desc']}. No smoke, steam or clouds anywhere (the game animates smoke itself)."
-            + ("\nThe second attached image is the current version of this sprite: keep its design, colours and details, "
-               "but redraw it in the correct projection described above." if len(images) > 1 else "")
-            + f"\n\nSTYLE: {spec['style']}\n\n"
-            f"Save the PNG as {n}.png in the current directory (overwrite if it exists). Do not create or modify any other files."
-        )
-        code |= run_codex(prompt, images, RAW_ISO)
-    return code
+    s = by_name[n]
+    tpl = os.path.join(TEMPLATES, template_for(s) + ".png")
+    current = os.path.join(RAW, n + ".png")
+    images = [tpl] + ([current] if os.path.exists(current) else [])
+    tree = not s.get("plate", True)
+    prompt = (
+        "Use your built-in image generation tool to create ONE game sprite by drawing it ON the first attached image "
+        "(an isometric construction template with magenta guide lines).\n\n"
+        + ISO_RULES
+        + ("\nThis is a tree: no ground lot; the trunk stands on the centre of the diamond and follows the vertical magenta axis; "
+           "the crown may be wider than the diamond." if tree else "")
+        + f"\n\nCONTENT: {s['desc']}. No smoke, steam or clouds anywhere (the game animates smoke itself)."
+        + ("\nThe second attached image is the current version of this sprite: keep its design, colours and details, "
+           "but redraw it in the correct projection described above." if len(images) > 1 else "")
+        + f"\n\nSTYLE: {spec['style']}\n\n"
+        f"Save the PNG as {n}.png in the current directory (overwrite if it exists). Do not create or modify any other files."
+    )
+    return run_codex(prompt, images, RAW_ISO)
 
 
 def run_codex(prompt, images, cwd=None):

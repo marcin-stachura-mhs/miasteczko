@@ -486,6 +486,53 @@ svg { display: block; }
 .guide-step svg { flex: 0 0 36px; margin: 0 10px; }
 .guide-step .num { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 13px; text-align: center; line-height: 26px; font-weight: 900; color: #5d4037; background: #ffd54f; }
 
+/* ---------- wyjaśnienia wskaźników ---------- */
+.seg.tappable { cursor: pointer; transition: background-color 0.15s; }
+.seg.tappable:active { background: rgba(0, 0, 0, 0.05); }
+.info-lead { margin: 0 44px 12px 4px; font-size: 16px; line-height: 1.4; color: #52626d; }
+.info-note { margin: 10px 4px 6px; padding: 10px 12px; border-radius: 14px; font-size: 15px; font-weight: 700; background: var(--accent-soft); }
+.demand-row { display: flex; align-items: center; padding: 10px 4px; border-top: 1px solid #f0f0f0; }
+.demand-icon { flex: 0 0 48px; }
+.demand-body { flex: 1 1 auto; display: flex; flex-direction: column; }
+.demand-body b { font-size: 16px; font-weight: 900; }
+.demand-body span { font-size: 14px; color: #52626d; }
+.demand-track { height: 12px; margin: 5px 0; border-radius: 6px; overflow: hidden; background: #eceff1; }
+.demand-track div { height: 100%; border-radius: 6px; transition: width 0.5s; }
+.info-rows { border-top: 1px solid #f0f0f0; }
+.info-row { display: flex; align-items: center; padding: 9px 4px; font-size: 16px; border-bottom: 1px solid #f0f0f0; }
+.info-row svg { margin-right: 10px; flex: 0 0 auto; }
+.info-row span { flex: 1 1 auto; }
+.info-row b { font-size: 18px; font-weight: 900; }
+
+/* ---------- tryb offline / aktualizacja ---------- */
+.updater {
+  z-index: 35;
+  left: 50%;
+  bottom: calc(var(--btn) + var(--edge) * 3);
+  bottom: calc(var(--btn) + var(--edge) * 3 + env(safe-area-inset-bottom));
+  width: 340px;
+  max-width: calc(100% - 2 * var(--edge));
+  box-sizing: border-box;
+  padding: 12px 14px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.25s, transform 0.3s var(--ease), visibility 0s linear 0.3s;
+}
+.updater.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 0.25s, transform 0.3s var(--ease), visibility 0s; }
+.upd-head { display: flex; align-items: center; margin-bottom: 4px; }
+.upd-head svg { flex: 0 0 auto; margin-right: 10px; }
+.upd-head b { display: block; font-size: 16px; font-weight: 900; }
+.upd-head small { font-size: 12px; color: var(--muted); }
+.upd-row { display: flex; align-items: center; margin-top: 8px; font-size: 13px; font-weight: 800; }
+.upd-row svg { flex: 0 0 auto; margin-right: 6px; }
+.upd-label { flex: 0 0 82px; }
+.upd-track { flex: 1 1 auto; height: 10px; border-radius: 5px; overflow: hidden; background: #eceff1; }
+.upd-fill { width: 0; height: 100%; border-radius: 5px; background: #42a5f5; transition: width 0.25s; }
+.upd-row.done .upd-fill { background: var(--ok); }
+.upd-pct { flex: 0 0 82px; text-align: right; font-size: 12px; color: var(--muted); }
+.version { margin: 12px 4px 4px; text-align: center; font-size: 12px; color: var(--muted); }
+
 /* ---------- świętowanie ---------- */
 .celebrate { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 45; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .celebrate-box {

@@ -45,6 +45,11 @@ const I = {
   sizeL: '<rect x="4" y="4" width="40" height="40" rx="5" fill="#7cb342"/>',
   tax: '<circle cx="24" cy="24" r="19" fill="#ffca28" stroke="#f9a825" stroke-width="3"/><text x="24" y="31" font-size="20" font-weight="bold" text-anchor="middle" fill="#8d6e00">%</text>',
   smoke: '<circle cx="16" cy="30" r="9" fill="#b0bec5"/><circle cx="27" cy="24" r="11" fill="#90a4ae"/><circle cx="34" cy="33" r="8" fill="#b0bec5"/><rect x="10" y="36" width="30" height="6" rx="3" fill="#78909c"/>',
+  download: '<circle cx="24" cy="24" r="20" fill="#e3f2fd"/><path d="M24 11v18m-8-8 8 8 8-8" stroke="#1e88e5" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 35h20" stroke="#1e88e5" stroke-width="5" stroke-linecap="round"/>',
+  gear: '<path d="M24 6l4 1 1 5 4 2 4-3 3 3-3 4 2 4 5 1 1 4-1 4-5 1-2 4 3 4-3 3-4-3-4 2-1 5-4 1-4-1-1-5-4-2-4 3-3-3 3-4-2-4-5-1-1-4 1-4 5-1 2-4-3-4 3-3 4 3 4-2 1-5z" fill="#78909c"/><circle cx="24" cy="24" r="7" fill="#eceff1"/>',
+  fullscreen: '<rect x="6" y="9" width="36" height="30" rx="5" fill="#e3f2fd" stroke="#1e88e5" stroke-width="3"/><path d="M12 20v-5h5M36 20v-5h-5M12 28v5h5M36 28v5h-5" stroke="#1e88e5" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  share: '<rect x="11" y="18" width="26" height="24" rx="4" fill="none" stroke="#1e88e5" stroke-width="3.5"/><path d="M24 6v22m-7-15 7-7 7 7" stroke="#1e88e5" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  addHome: '<rect x="8" y="8" width="32" height="32" rx="8" fill="#e8f5e9" stroke="#43a047" stroke-width="3"/><path d="M24 16v16M16 24h16" stroke="#43a047" stroke-width="4" stroke-linecap="round"/>',
   zoomIn: '<circle cx="20" cy="20" r="13" fill="#fff" stroke="#455a64" stroke-width="4"/><path d="M30 30l12 12" stroke="#455a64" stroke-width="5" stroke-linecap="round"/><path d="M14 20h12M20 14v12" stroke="#455a64" stroke-width="3.5"/>',
   zoomOut: '<circle cx="20" cy="20" r="13" fill="#fff" stroke="#455a64" stroke-width="4"/><path d="M30 30l12 12" stroke="#455a64" stroke-width="5" stroke-linecap="round"/><path d="M14 20h12" stroke="#455a64" stroke-width="3.5"/>',
 };

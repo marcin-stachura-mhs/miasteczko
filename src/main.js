@@ -16,6 +16,8 @@ import { unlockAudio } from './audio/audio.js';
 import { MAP_SIZES } from './config/constants.js';
 import { now } from './core/util.js';
 import { TASKS, taskStats } from './config/tasks.js';
+import { UpdateOverlay } from './ui/updater.js';
+import { setupOffline } from './pwa/offline.js';
 
 // Punkt startowy: składa moduły w całość i uruchamia pętlę gry.
 function boot() {
@@ -69,6 +71,20 @@ function start(root, canvas, game, storage, atlas) {
     cancelBuild: () => {
       tools.cancel();
       sfx.click();
+    },
+    toggleFullscreen: () => {
+      const d = document.documentElement;
+      const req = d.requestFullscreen || d.webkitRequestFullscreen;
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (document.fullscreenElement || document.webkitFullscreenElement) exit.call(document);
+      else if (req) {
+        dialogs.close();
+        req.call(d);
+      } else dialogs.installHelp();
+    },
+    openInfo: (kind) => {
+      sfx.click();
+      dialogs.info(kind);
     },
     openHelp: (toolId) => {
       sfx.click();
@@ -240,6 +256,9 @@ function start(root, canvas, game, storage, atlas) {
     game.newCity({ size: MAP_SIZES.M });
     dialogs.newCity(true);
   }
+  // gra bez internetu + aktualizacje z paskami postępu (przed restartem autozapis)
+  setupOffline(new UpdateOverlay(root), autosave);
+
   const loading = document.getElementById('loading');
   loading.parentNode.removeChild(loading);
 

@@ -435,6 +435,40 @@ function paintZoneLot(zone) {
   return { canvas, oy: 0 };
 }
 
+// Podłoże działki pod budynkiem – daje "oddech" między sąsiednimi budynkami.
+//  1 domy: trawnik z jasnym krawężnikiem i kwiatkami, 2 sklepy: kostka brukowa, 3 fabryki: beton z żółtym pasem
+function paintLot(zone) {
+  const { canvas, ctx } = makeCanvas(TW, TH);
+  const inner = (m) => [[m, m], [1 - m, m], [1 - m, 1 - m], [m, 1 - m]];
+  groundDiamond(ctx, zone === 1 ? '#dcd5c4' : zone === 2 ? '#cfc7b6' : '#aaa59a');
+  ctx.save();
+  clipDiamond(ctx);
+  if (zone === 1) {
+    poly(ctx, 1, 0, inner(0.07), '#7ccb5f');
+    speckle(ctx, 77, ['#8ed66f', '#6db851'], 18, 3);
+    speckle(ctx, 78, ['#ffffff', '#ffd54f', '#f48fb1'], 6, 3);
+  } else if (zone === 2) {
+    poly(ctx, 1, 0, inner(0.05), '#e2dccd');
+    ctx.strokeStyle = 'rgba(150,140,120,0.35)';
+    ctx.lineWidth = 1;
+    for (let k = 1; k < 8; k++) {
+      line(ctx, [k / 8, 0], [k / 8, 1]);
+      line(ctx, [0, k / 8], [1, k / 8]);
+    }
+  } else {
+    poly(ctx, 1, 0, inner(0.05), '#bdb8ac');
+    speckle(ctx, 79, ['#a39e92', '#8f8a7e'], 10, 6);
+    ctx.strokeStyle = '#f2c230';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    poly(ctx, 1, 0, inner(0.1));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+  return { canvas, oy: 0 };
+}
+
 function paintRubble() {
   const { canvas, ctx } = makeCanvas(TW, TH);
   groundDiamond(ctx, '#a39b88');
@@ -834,7 +868,10 @@ export function proceduralSprites() {
     add('rail_' + m, () => paintRail(m, false));
     add('wire_' + m, () => paintWire(m));
   }
-  for (let z = 1; z <= 3; z++) add('zone_' + z, () => paintZoneLot(z));
+  for (let z = 1; z <= 3; z++) {
+    add('zone_' + z, () => paintZoneLot(z));
+    add('lot_' + z, () => paintLot(z));
+  }
   add('rubble', paintRubble);
   add('hl', paintHighlight);
   add('white', paintSolid);

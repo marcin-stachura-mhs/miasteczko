@@ -9,8 +9,18 @@ i ekranach dotykowych. Działa w przeglądarce (WebGL 1) od iPada 4 (iOS 10.3) p
 npm install
 npm run dev      # serwer z podglądem na żywo: http://localhost:5173 (adres w sieci lokalnej wypisuje się w konsoli – otwórz go na iPadzie)
 npm run build    # gotowa gra w dist/ (statyczne pliki – wystarczy wrzucić na GitHub Pages / dowolny hosting)
+npm run preview  # build produkcyjny + serwer :4173 – test trybu offline i aktualizacji (także na iPadzie w sieci lokalnej)
 npm test         # testy logiki (symulacja, edytor, zapis)
 ```
+
+## Offline i aktualizacje (PWA)
+
+- **Service Worker** (`src/pwa/sw.template.js`) działa na iOS 11.3+, Androidzie i komputerach; wymaga **https** albo localhost. Pobiera wszystkie pliki gry z paskiem postępu.
+- **AppCache** (`offline.appcache`) obsługuje iPada 4, bo iOS 10 nie ma Service Workera. Działa też po zwykłym http w sieci lokalnej.
+- Build nadaje wersję (skrót plików), widoczną na dole menu. Gra sprawdza nową wersję przy starcie, co 30 minut i po powrocie do aplikacji.
+- Gdy wyjdzie nowa wersja, panel pokazuje trzy kroki: **Pobieranie → Instalacja → Restart**. Przed restartem gra robi autozapis.
+- **Pełny ekran**: przycisk w menu. Na iPhonie (brak Fullscreen API) pojawia się instrukcja „Do ekranu początkowego”; gra uruchomiona z ikonki działa na pełnym ekranie i offline.
+- `npm run dev` celowo nie używa trybu offline, żeby nie trzymać starych plików.
 
 Na iPadzie: otwórz stronę w Safari → „Udostępnij” → „Dodaj do ekranu początkowego”. Gra uruchomi się wtedy na pełnym ekranie.
 
