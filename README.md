@@ -111,6 +111,19 @@ npm run sprites                                  # art/raw → public/assets/spr
 
 Brakujące PNG gra zastępuje automatycznie proceduralnymi budynkami zapasowymi.
 
+### Ikony interfejsu
+
+Ikony menu, pasków i okien to też małe modele 3D opisane w kodzie (`tools/render_icons.mjs`), z tym samym światłem
+i obrysem co pojazdy (wspólny silnik: `tools/sdf.mjs`). Są wspólne dla obu stylów grafiki.
+
+```bash
+node tools/render_icons.mjs                 # wszystkie -> public/assets/ui
+node tools/render_icons.mjs coin 'zone*'    # tylko wybrane
+```
+
+Nowa ikona: model w `MODELS`, nazwa na liście `ICONS` w `src/ui/icons.js`, potem `icon('nazwa', rozmiar)`.
+Zgodność nazw z plikami pilnuje `tests/icons.test.js`.
+
 ### Pojazdy, rogatki i dworzec
 
 Samolot, statek, parowóz, wagony, auta, rogatki i dworzec stylu Bajkowego to małe modele 3D opisane w kodzie

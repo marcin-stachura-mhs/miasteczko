@@ -93,13 +93,12 @@ export class Hud {
     const side = el('div', 'panel side', this.root);
     this.compass = el('div', 'btn compass', side);
     this.compass.innerHTML =
-      '<svg width="40" height="40" viewBox="-20 -20 40 40"><ellipse rx="18" ry="10" fill="#eef7e6" stroke="#a5d6a7" stroke-width="2"/>' +
-      '<g class="needle"><path d="M0 -3 L15 0 L0 3 Z" fill="#e53935"/><path d="M0 -3 L-15 0 L0 3 Z" fill="#90a4ae"/><circle r="2.5" fill="#37474f"/></g>' +
-      '<text class="nlabel" font-size="9" font-weight="900" fill="#c62828" text-anchor="middle" dy="3">N</text>' +
-      '<text class="slabel" font-size="9" font-weight="900" fill="#546e7a" text-anchor="middle" dy="3">S</text></svg>';
+      '<svg width="40" height="40" viewBox="-20 -20 40 40"><ellipse cy="3" rx="18.5" ry="12" fill="#8a4f2a" stroke="#2a2745" stroke-width="1.5"/>' +
+      '<ellipse rx="18.5" ry="12" fill="#f7b52c" stroke="#2a2745" stroke-width="1.5"/><ellipse rx="15" ry="9" fill="#fff"/>' +
+      '<g class="needle" stroke="#2a2745" stroke-width="0.8" stroke-linejoin="round"><path d="M0 -3 L14 0 L0 3 Z" fill="#ea3b33"/><path d="M0 -3 L-14 0 L0 3 Z" fill="#a9b3c4"/><circle r="2" fill="#f7b52c"/></g>' +
+      '<text class="nlabel" font-size="11" font-weight="900" fill="#c62828" stroke="#fff" stroke-width="2.5" paint-order="stroke" text-anchor="middle" dy="4">N</text></svg>';
     this.needle = this.compass.querySelector('.needle');
     this.nLabel = this.compass.querySelector('.nlabel');
-    this.sLabel = this.compass.querySelector('.slabel');
     btn(side, 'btn', 'rotL', () => this.actions.rotate(-1));
     btn(side, 'btn', 'rotR', () => this.actions.rotate(1));
     el('i', 'divider h zoom-only', side);
@@ -214,10 +213,10 @@ export class Hud {
     const g = this.game;
     if (!g.city) return;
     if (g.settings.budget) {
-      this.money.innerHTML = icon('coin', 26) + '<b>' + formatNumber(g.money) + '</b>';
+      setHtml(this.money, icon('coin', 26) + '<b>' + formatNumber(g.money) + '</b>');
       this.money.classList.toggle('negative', g.money < 0);
     } else {
-      this.money.innerHTML = icon('coin', 26) + icon('infinity', 28);
+      setHtml(this.money, icon('coin', 26) + icon('infinity', 28));
       this.money.classList.remove('negative');
     }
     this.pop.querySelector('b').textContent = formatNumber(g.population());
@@ -245,7 +244,7 @@ export class Hud {
     else if (!p.ok) html = icon('close', 24);
     else if (this.game.settings.budget) html = icon('coin', 22) + '<b>' + formatNumber(p.cost) + '</b>';
     else html = icon('check', 24);
-    tag.innerHTML = html;
+    setHtml(tag, html);
     tag.classList.toggle('bad', !p.ok);
     tag.classList.add('show');
     tag.style.left = p.px + 'px';
@@ -342,12 +341,17 @@ export class Hud {
     this.needle.setAttribute('transform', 'rotate(' + (ang * 180) / Math.PI + ')');
     this.nLabel.setAttribute('x', (Math.cos(ang) * 12).toFixed(1));
     this.nLabel.setAttribute('y', (Math.sin(ang) * 8).toFixed(1));
-    this.sLabel.setAttribute('x', (-Math.cos(ang) * 12).toFixed(1));
-    this.sLabel.setAttribute('y', (-Math.sin(ang) * 8).toFixed(1));
   }
 }
 
 // ---------- pomocnicze ----------
+
+// podmienia zawartość tylko wtedy, gdy się zmieniła (inaczej obrazki ikon wczytywałyby się od nowa)
+function setHtml(node, html) {
+  if (node.lastHtml === html) return;
+  node.lastHtml = html;
+  node.innerHTML = html;
+}
 
 function btn(parent, cls, iconName, onClick) {
   const b = el('button', cls, parent);

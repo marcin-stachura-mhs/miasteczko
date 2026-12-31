@@ -6,7 +6,7 @@
  */
 :root {
   --btn: 52px;
-  --icon: 30px;
+  --icon: 40px;
   --pad: 6px;
   --radius: 20px;
   --edge: 10px;
@@ -76,7 +76,9 @@ button {
   color: inherit;
   -webkit-appearance: none;
 }
-svg { display: block; }
+svg,
+.icon { display: block; }
+.icon { object-fit: contain; pointer-events: none; }
 .hidden { display: none !important; }
 
 /* ---------- elementy wspólne ---------- */
@@ -98,7 +100,7 @@ svg { display: block; }
   justify-content: center;
   transition: background-color 0.15s, transform 0.15s, opacity 0.2s;
 }
-.btn svg { width: var(--icon); height: var(--icon); }
+.btn .icon { width: var(--icon); height: var(--icon); max-width: 100%; }
 .btn:active { transform: scale(0.9); }
 .btn.active { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 .btn.disabled { opacity: 0.3; }
@@ -146,12 +148,12 @@ svg { display: block; }
   border-left: 1px solid var(--panel-line);
 }
 .seg:first-child { border-left: none; }
-.seg svg { margin-right: 6px; flex: 0 0 auto; }
+.seg .icon { margin-right: 6px; flex: 0 0 auto; }
 .seg b { font-weight: 800; white-space: nowrap; }
 .seg.negative b { color: var(--bad); }
 .seg.date b { font-size: 16px; color: var(--muted); }
 .rci-col { display: flex; flex-direction: column; align-items: center; margin: 0 3px; }
-.rci-col svg { margin: 2px 0 0; width: 16px; height: 16px; }
+.rci-col .icon { margin: 1px 0 0; width: 22px; height: 22px; }
 .rci-track { position: relative; width: 9px; height: 20px; overflow: hidden; border-radius: 5px; background: #eceff1; }
 .rci-bar { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 5px; transition: height 0.6s; }
 .rci-bar.zoneR { background: #36b24a; }
@@ -167,7 +169,7 @@ svg { display: block; }
   align-items: center;
   padding: var(--pad);
 }
-.speed-btn svg { width: 26px; height: 26px; }
+.topbar-right .icon { width: 32px; height: 32px; }
 
 /* ---------- zadanie ---------- */
 .task {
@@ -186,9 +188,9 @@ svg { display: block; }
 .task-star { position: relative; flex: 0 0 auto; margin-right: 8px; }
 .task-star small { position: absolute; top: 25px; left: -6px; right: -6px; text-align: center; font-size: 10px; font-weight: 800; color: #a07800; }
 .task-body { display: flex; align-items: center; font-size: 15px; font-weight: 800; line-height: 1.2; }
-.task-body svg { flex: 0 0 auto; margin-right: 8px; }
+.task-body .icon { flex: 0 0 auto; margin-right: 8px; }
 .task-hint { width: 42px; height: 42px; margin-left: 8px; background: #e3f2fd; }
-.task-hint svg { width: 24px; height: 24px; }
+.task-hint .icon { width: 32px; height: 32px; }
 .task.collapsed .task-body,
 .task.collapsed .task-hint { display: none; }
 .task.done { background: #dcedc8; transform: scale(1.06); }
@@ -259,7 +261,7 @@ svg { display: block; }
 .tool.active { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 .tool-pic { height: 54px; display: flex; align-items: flex-end; justify-content: center; }
 .tool-pic img { max-height: 54px; max-width: 64px; }
-.tool-pic svg { width: 40px; height: 40px; margin-bottom: 6px; }
+.tool-pic .icon { width: 52px; height: 52px; }
 .tool-label { margin-top: 3px; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .price { position: absolute; top: 4px; right: 4px; padding: 0 5px; border-radius: 8px; font-size: 11px; font-style: normal; font-weight: 800; color: #5d4037; background: #ffd54f; }
 .drawer-info { display: flex; align-items: center; padding: 8px 4px 2px 8px; }
@@ -269,7 +271,7 @@ svg { display: block; }
 .info-text span { font-size: 14px; line-height: 1.3; color: #52626d; }
 .chips { display: flex; flex-wrap: wrap; margin-top: 4px; }
 .chips i { display: flex; align-items: center; margin: 0 6px 2px 0; padding: 1px 8px 1px 4px; border-radius: 10px; font-size: 13px; font-style: normal; font-weight: 800; background: #f1f4f6; }
-.chips svg { margin-right: 3px; }
+.chips .icon { margin-right: 3px; }
 .help-btn { width: 44px; height: 44px; margin-left: 8px; border-radius: 22px; background: #42a5f5; color: #fff; font-size: 24px; font-weight: 900; }
 
 /* ---------- koszt przy palcu, ✓/✗, komunikat ---------- */
@@ -288,7 +290,7 @@ svg { display: block; }
 }
 .cost-tag.show { transform: translate(-50%, 0); }
 .cost-tag.bad { background: var(--bad); }
-.cost-tag svg { margin-right: 4px; }
+.cost-tag .icon { margin-right: 4px; }
 
 .confirm {
   z-index: 22;
@@ -303,7 +305,7 @@ svg { display: block; }
 .confirm-btn:active { transform: scale(0.88); }
 .confirm-btn.disabled { opacity: 0.25; }
 .confirm-info { display: flex; align-items: center; margin: 0 8px; font-size: 19px; font-weight: 900; color: #5d4037; }
-.confirm-info svg { margin-right: 3px; }
+.confirm-info .icon { margin-right: 3px; }
 
 .toast {
   z-index: 30;
@@ -319,7 +321,7 @@ svg { display: block; }
   transform: translate(-50%, -12px);
 }
 .toast.show { transform: translate(-50%, 0); }
-.toast svg { margin-right: 8px; }
+.toast .icon { margin-right: 8px; }
 
 /* ---------- dymek informacji o polu ---------- */
 .bubble {
@@ -387,7 +389,7 @@ svg { display: block; }
 }
 .modal.wide { width: 640px; }
 .modal-close { position: absolute; top: 12px; right: 12px; }
-.modal-close svg { width: 40px; height: 40px; }
+.modal-close .icon { width: 40px; height: 40px; }
 .modal-title { margin: 2px 0 12px 4px; font-size: 24px; font-weight: 900; }
 .modal-title.small { margin-top: 12px; font-size: 15px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted); }
 .grid { display: flex; flex-wrap: wrap; margin-right: -10px; }
@@ -407,8 +409,8 @@ svg { display: block; }
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   transition: transform 0.15s, background-color 0.15s, opacity 0.2s;
 }
-.big-btn svg { width: 44px; height: 44px; }
-.big-btn span { margin-top: 6px; }
+.big-btn .icon { width: 56px; height: 56px; }
+.big-btn span { margin-top: 4px; }
 .big-btn:active { transform: scale(0.95); }
 .big-btn.active { background: var(--accent-soft); box-shadow: inset 0 0 0 3px var(--accent); }
 .toggle { opacity: 0.6; }
@@ -431,7 +433,8 @@ svg { display: block; }
   background: var(--ok);
   box-shadow: 0 4px 12px rgba(67, 160, 71, 0.35);
 }
-.go-btn svg { width: 40px; height: 40px; }
+/* białe kółko: zielona strzałka nie ginie na zielonym przycisku */
+.go-btn .icon { width: 34px; height: 34px; padding: 5px; border-radius: 50%; background: #fff; }
 .go-btn span { margin-left: 10px; }
 .go-btn.secondary { height: 56px; font-size: 19px; background: #1e88e5; box-shadow: 0 4px 12px rgba(30, 136, 229, 0.3); }
 .json-box {
@@ -449,7 +452,7 @@ svg { display: block; }
 .file-input { display: none; }
 .tax-row { display: flex; align-items: center; margin: 6px 0; }
 .tax-row .round { margin: 0 8px; }
-.tax-row .round svg { width: 36px; height: 36px; }
+.tax-row .round .icon { width: 36px; height: 36px; }
 .tax-val { min-width: 64px; text-align: center; font-size: 26px; font-weight: 900; color: #5d4037; }
 .budget-info { margin-left: 8px; font-size: 17px; font-weight: 800; }
 .budget-info .plus { color: #2e7d32; }
@@ -470,11 +473,12 @@ svg { display: block; }
   background: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
-.slot img { width: 96px; height: 96px; border-radius: 12px; image-rendering: pixelated; }
+.slot > img:not(.icon) { width: 96px; height: 96px; border-radius: 12px; image-rendering: pixelated; }
 .slot.empty { background: #f4f8ef; }
-.slot.empty svg { opacity: 0.6; }
+.slot.empty .icon { opacity: 0.6; }
 .slot.auto { background: #eef5fd; }
 .slot-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin-top: 4px; text-align: center; font-size: 15px; font-weight: 800; }
+.slot-info small { flex: 0 0 100%; }
 .badge { position: absolute; top: 8px; left: 8px; padding: 1px 7px; border-radius: 8px; font-size: 11px; font-weight: 800; color: #fff; background: #1e88e5; }
 .slot.confirm { box-shadow: inset 0 0 0 4px var(--ok); }
 .confirm-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
@@ -486,7 +490,7 @@ svg { display: block; }
 .help-list { margin: 8px 0; padding-left: 22px; font-size: 16px; }
 .help-list li { margin-bottom: 4px; }
 .guide-step { display: flex; align-items: center; padding: 7px 0; font-size: 16px; font-weight: 700; border-bottom: 1px solid #f0f0f0; }
-.guide-step svg { flex: 0 0 36px; margin: 0 10px; }
+.guide-step .icon { flex: 0 0 36px; margin: 0 10px; }
 .guide-step .num { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 13px; text-align: center; line-height: 26px; font-weight: 900; color: #5d4037; background: #ffd54f; }
 
 /* ---------- wyjaśnienia wskaźników ---------- */
@@ -503,7 +507,7 @@ svg { display: block; }
 .demand-track div { height: 100%; border-radius: 6px; transition: width 0.5s; }
 .info-rows { border-top: 1px solid #f0f0f0; }
 .info-row { display: flex; align-items: center; padding: 9px 4px; font-size: 16px; border-bottom: 1px solid #f0f0f0; }
-.info-row svg { margin-right: 10px; flex: 0 0 auto; }
+.info-row .icon { margin-right: 10px; flex: 0 0 auto; }
 .info-row span { flex: 1 1 auto; }
 .info-row b { font-size: 18px; font-weight: 900; }
 
@@ -524,11 +528,11 @@ svg { display: block; }
 }
 .updater.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 0.25s, transform 0.3s var(--ease), visibility 0s; }
 .upd-head { display: flex; align-items: center; margin-bottom: 4px; }
-.upd-head svg { flex: 0 0 auto; margin-right: 10px; }
+.upd-head .icon { flex: 0 0 auto; margin-right: 10px; }
 .upd-head b { display: block; font-size: 16px; font-weight: 900; }
 .upd-head small { font-size: 12px; color: var(--muted); }
 .upd-row { display: flex; align-items: center; margin-top: 8px; font-size: 13px; font-weight: 800; }
-.upd-row svg { flex: 0 0 auto; margin-right: 6px; }
+.upd-row .icon { flex: 0 0 auto; margin-right: 6px; }
 .upd-label { flex: 0 0 82px; }
 .upd-track { flex: 1 1 auto; height: 10px; border-radius: 5px; overflow: hidden; background: #eceff1; }
 .upd-fill { width: 0; height: 100%; border-radius: 5px; background: #42a5f5; transition: width 0.25s; }
@@ -558,13 +562,15 @@ svg { display: block; }
 
 /* ---------- mniejsze ekrany ---------- */
 @media (max-width: 760px), (max-height: 560px) {
-  :root { --btn: 44px; --icon: 26px; --pad: 5px; --radius: 18px; --edge: 8px; }
+  :root { --btn: 44px; --icon: 34px; --pad: 5px; --radius: 18px; --edge: 8px; }
   .seg { padding: 0 9px; font-size: 16px; }
-  .seg svg { width: 22px; height: 22px; }
+  .seg .icon { width: 22px; height: 22px; }
   .seg.date { display: none; }
   .rci-track { height: 16px; }
-  .rci-col svg { width: 13px; height: 13px; }
+  .rci-col .icon { width: 19px; height: 19px; }
   .speed-btn:not(.active) { display: none; }
+  /* pełne kształty (strzałka, hamburger) wypełniają cały obrazek, więc na telefonie muszą być mniejsze niż reszta */
+  .topbar-right .icon { width: 24px; height: 24px; }
   .zoom-only { display: none; }
   .compass svg { width: 34px; height: 34px; }
   .task { max-width: calc(100% - 90px); }
@@ -572,21 +578,38 @@ svg { display: block; }
   .drawer-tools .tool { max-width: 84px; padding: 4px 2px; }
   .tool-pic { height: 44px; }
   .tool-pic img { max-height: 44px; max-width: 52px; }
+  .tool-pic .icon { width: 42px; height: 42px; }
   .tool-label { font-size: 11px; }
   .info-text b { font-size: 15px; }
   .info-text span { font-size: 12px; }
   .help-btn { width: 38px; height: 38px; font-size: 20px; }
   .confirm-btn { width: 52px; height: 52px; }
   .big-btn { height: 88px; font-size: 13px; }
-  .big-btn svg { width: 36px; height: 36px; }
+  .big-btn .icon { width: 46px; height: 46px; }
+  .toggle .icon { width: 40px; height: 40px; }
+  .switch { top: 6px; right: 6px; }
   .modal { padding: 14px 12px 8px; }
   .modal-title { font-size: 21px; }
   .slot { height: 136px; }
-  .slot img { width: 76px; height: 76px; }
+  .slot > img:not(.icon) { width: 76px; height: 76px; }
 }
 @media (max-width: 400px) {
-  :root { --btn: 38px; --icon: 24px; }
+  :root { --btn: 38px; --icon: 32px; }
   .dock-btn { margin-right: 0; }
+  /* pasek musi zmieścić pieniądze, mieszkańców i trzy słupki obok przycisków po prawej */
+  .topbar { padding: 0 2px; }
+  .topbar-right .icon { width: 21px; height: 21px; }
+  .seg { padding: 0 5px; font-size: 14px; }
+  .seg .icon { width: 20px; height: 20px; margin-right: 3px; }
+  .rci-col { margin: 0 1px; }
+  .rci-col .icon { width: 17px; height: 17px; margin: 1px 0 0; }
+}
+@media (max-width: 340px) {
+  .topbar-right { padding: 3px; }
+  .topbar-right .divider { display: none; }
+  .seg { padding: 0 4px; font-size: 12px; }
+  .seg .icon { width: 18px; height: 18px; margin-right: 2px; }
+  .rci-col .icon { width: 15px; height: 15px; margin: 1px 0 0; }
 }
 
 /* wybór stylu grafiki w menu */

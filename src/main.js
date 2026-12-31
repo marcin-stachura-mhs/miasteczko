@@ -7,7 +7,7 @@ import { ToolController } from './input/tools.js';
 import { Gestures } from './input/gestures.js';
 import { Hud } from './ui/hud.js';
 import { Dialogs } from './ui/dialogs.js';
-import { icon } from './ui/icons.js';
+import { icon, preloadIcons } from './ui/icons.js';
 import { minimapDataUrl } from './ui/minimap.js';
 import { Storage } from './save/storage.js';
 import { Sfx } from './audio/sfx.js';
@@ -29,7 +29,9 @@ function boot() {
 
   preventPageScroll();
 
+  const icons = preloadIcons();
   buildAtlas(game.prefs.classic ? 'classic' : null)
+    .then((atlas) => icons.then(() => atlas))
     .then((atlas) => start(root, canvas, game, storage, atlas))
     .catch((e) => {
       // po starcie ekranu ładowania już nie ma – wtedy błąd pokazuje panel z index.html
