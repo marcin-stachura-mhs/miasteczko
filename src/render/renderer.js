@@ -133,7 +133,11 @@ export class Renderer {
           tile(g, S['bridge_deck_' + bridgeAxis], sx, sy);
         }
         this.netNames(x, y, i, this.names);
-        for (const name of this.names) tile(g, S[name], sx, sy);
+        for (let k = 0; k < this.names.length; k++) {
+          // na moście styl może mieć węższą jezdnię (bez chodników zakrywających wodę)
+          if (bridgeAxis && this.names[k].indexOf('road_') === 0 && S['bridge_road_' + bridgeAxis]) this.names[k] = 'bridge_road_' + bridgeAxis;
+          tile(g, S[this.names[k]], sx, sy);
+        }
         if (bridgeAxis) {
           const r = S['bridge_rails_' + bridgeAxis];
           g.sprite(r, sx, sy - r.oy, r.w, r.h);
@@ -210,7 +214,13 @@ export class Renderer {
   netNames(x, y, i, out) {
     const c = this.game.city;
     out.length = 0;
-    if (c.net[i] & NET.ROAD) out.push('road_' + this.rotMask(c.netMask(x, y, NET.ROAD)));
+    const road = c.net[i] & NET.ROAD ? this.rotMask(c.netMask(x, y, NET.ROAD)) : -1;
+    // przejazd kolejowy: styl może mieć gotową płytkę z rogatkami (xing_<maska drogi>)
+    if (road >= 0 && c.net[i] & NET.RAIL && this.sprites['xing_' + road]) {
+      out.push('xing_' + road);
+      return out;
+    }
+    if (road >= 0) out.push('road_' + road);
     if (c.net[i] & NET.RAIL) out.push('rail_' + this.rotMask(c.netMask(x, y, NET.RAIL)));
     return out;
   }

@@ -167,9 +167,77 @@ def water_sprites(gfx):
     return out
 
 
+# ---------- drogi, tory, przejazdy, mosty ----------
+# Maska połączeń w widoku (jak road_<m>/rail_<m> w grze): N=1 (prawa-górna krawędź), E=2 (prawa-dolna),
+# S=4 (lewa-dolna), W=8 (lewa-górna). Kawałki rozpoznane na powiększonych płytkach OpenGFX.
+ROAD_CITY = {  # drogi miejskie (z chodnikiem), 1313-1323
+    0: 1313, 1: 1314, 2: 1313, 3: 1322, 4: 1314, 5: 1314, 6: 1323, 7: 1319,
+    8: 1313, 9: 1321, 10: 1313, 11: 1316, 12: 1320, 13: 1317, 14: 1318, 15: 1315,
+}
+# nakładki torów bez gruntu (1005-1010): X = "/", Y = "\", łuki przy wierzchołkach
+TRACK = {"x": 1005, "y": 1006, "upper": 1007, "lower": 1008, "right": 1009, "left": 1010}
+CROSSING = {10: 1374, 5: 1375}  # przejazd miejski (z chodnikiem): klucz = maska drogi (1374: droga W-E, tory N-S)
+
+
+def rail_tracks(m):
+    n, e, s, w = m & 1, m & 2, m & 4, m & 8
+    out = []
+    if n and s:
+        out.append("x")
+    if w and e:
+        out.append("y")
+    if not (n and s and w and e):
+        for (a, b), t in (((w, n), "upper"), ((s, e), "lower"), ((n, e), "right"), ((w, s), "left")):
+            if a and b:
+                out.append(t)
+    if not out:  # ślepy koniec / pojedynczy kawałek: prosty tor w osi połączenia
+        out.append("y" if (w or e) else "x")
+    return out
+
+
+def band_mask(size, along_b, w=0.4, extra_h=0):
+    """Maska pasa mostu (jak paintBridgeDeck w grze): a albo b w [0.5-w, 0.5+w]."""
+    from PIL import ImageDraw
+
+    W, H = size
+    pt = lambda a, b: (W / 2 + (a - b) * W / 2, (a + b) * (H - extra_h) / 2)
+    poly = ([pt(0.5 - w, 0), pt(0.5 + w, 0), pt(0.5 + w, 1), pt(0.5 - w, 1)] if along_b
+            else [pt(0, 0.5 - w), pt(1, 0.5 - w), pt(1, 0.5 + w), pt(0, 0.5 + w)])
+    m = Image.new("L", size, 0)
+    ImageDraw.Draw(m).polygon(poly, fill=255)
+    return m
+
+
+def net_sprites(gfx, sprites):
+    """Obrazy 1x: road_<m>, rail_<m>, xing_<m>, bridge_road_a/b, bridge_deck_a/b."""
+    tile = lambda layers: compose.fill_bottom_row(compose.building(gfx, sprites, 1, layers, scale=1))
+    out = {}
+    for m in range(16):
+        out["road_%d" % m] = tile([(ROAD_CITY[m], 0, 0, 0, 0)])
+        out["rail_%d" % m] = compose.building(gfx, sprites, 1, [(TRACK[t], 0, 0, 0, 0) for t in rail_tracks(m)], scale=1)
+    for m, sid in CROSSING.items():
+        out["xing_%d" % m] = tile([(sid, 0, 0, 0, 0)])
+    for axis, road in (("a", 1313), ("b", 1314)):
+        along_b = axis == "b"
+        r = tile([(road, 0, 0, 0, 0)])
+        r.putalpha(Image.composite(r.getchannel("A"), Image.new("L", r.size, 0), band_mask(r.size, along_b, 0.33)))
+        out["bridge_road_" + axis] = r
+        # pomost: beton z płyty lotniska w pasie, pod spodem cień na wodzie (8 px niżej)
+        deck = Image.new("RGBA", (64, 40), (0, 0, 0, 0))
+        conc = tile([(APRON, 0, 0, 0, 0)])
+        shadow = Image.new("RGBA", conc.size, (11, 40, 70, 90))
+        shadow.putalpha(band_mask(conc.size, along_b, 0.4).point(lambda v: v * 90 // 255))
+        deck.alpha_composite(shadow, (0, 5))
+        top = conc.copy()
+        top.putalpha(band_mask(conc.size, along_b, 0.4))
+        deck.alpha_composite(top, (0, 0))
+        out["bridge_deck_" + axis] = deck
+    return out
+
+
 def method_for(name):
     """Sposób powiększania grafiki (porównanie metod: README, sekcja Styl Klasyczny)."""
-    if name.startswith(("grass_", "water_", "shore_")):
+    if name.startswith(("grass_", "water_", "shore_", "road_", "rail_", "xing_", "bridge_")):
         return "nearest"
     if name.startswith("veh_") or name in ("airport", "coal_plant"):
         return "esr_anime"
@@ -257,6 +325,12 @@ def main():
         print("  %-11s %dx%d  %s" % (name, im.width, im.height, method_for(name)))
     for name, im in water_sprites(gfx).items():
         im = compose.bleed(upscale2(im, "nearest"))
+        im.save(os.path.join(OUT, name + ".png"), optimize=True)
+        names.append(name)
+    for name, im in net_sprites(gfx, sprites).items():
+        im = upscale2(im, "nearest")
+        if name.startswith(("road_", "xing_")):
+            im = compose.bleed(im, 1)
         im.save(os.path.join(OUT, name + ".png"), optimize=True)
         names.append(name)
     for kind, dirs in VEHICLES.items():
