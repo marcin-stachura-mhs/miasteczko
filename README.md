@@ -118,9 +118,10 @@ python3 tools/process_vehicles.py                # -> public/assets/sprites/veh_
 
 ## Styl „Klasyczny” (OpenGFX)
 
-W menu przełącznik **Klasyczne** zamienia grafiki na pixel-art z [OpenGFX](https://github.com/OpenTTD/OpenGFX)
+W menu, w sekcji **Styl grafiki**, są dwa przyciski z podglądem: **Bajkowy** (domyślny) i **Klasyczny**.
+Klasyczny zamienia grafiki na pixel-art z [OpenGFX](https://github.com/OpenTTD/OpenGFX)
 (otwarty zestaw grafik OpenTTD): domy, bloki, biura, fabryki, elektrownię, lotnisko, dworzec, drzewa, trawę,
-samolot, prom i pociąg. Czego OpenGFX nie ma (policja, straż, szkoła, szpital, port, wiatraki, panele), zostaje w stylu domyślnym.
+wodę z trawiastymi skarpami rzecznymi (zamiast piasku), samolot, prom i pociąg. Czego OpenGFX nie ma (policja, straż, szkoła, szpital, port, wiatraki, panele), zostaje w stylu domyślnym.
 Gra zapisuje się i uruchamia ponownie z nowym atlasem.
 
 Pliki w `public/assets/classic` są pochodną OpenGFX i są udostępniane na licencji **GPL v2**
@@ -141,7 +142,7 @@ dobraną do rodzaju grafiki (porównanie metod robiliśmy na kilkunastu budynkac
 | lotnisko, elektrownia, pojazdy | Real-ESRGAN `realesrgan-x4plus-anime` (x4, potem x2) | gładko, „malowane”, najlepiej na dużych kształtach |
 | kamienice, biurowce, wieżowce | Real-ESRGAN `realesr-animevideov3` (x2) | wyraźniej, ale z detalami okien |
 | małe domy, przemysł, drzewa, park, dworzec | xBR z ffmpeg (`-vf xbr=2`) | model rozmywa małe detale w plamy |
-| trawa | podwojenie pikseli | bez szwów na styku pól |
+| trawa, woda, brzegi | podwojenie pikseli + 3 px zakładki poza romb | bez szwów na styku pól |
 
 Krawędzie zostają miękkie (półprzezroczyste). Bez `--esrgan` zamiast Real-ESRGAN użyty jest xBR. Potrzebny jest ffmpeg.
 

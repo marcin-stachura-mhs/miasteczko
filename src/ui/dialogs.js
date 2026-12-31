@@ -68,11 +68,16 @@ export class Dialogs {
       bigButton(grid, 'importFile', 'Import', () => this.importDialog());
       if (!isStandalone()) bigButton(grid, 'fullscreen', 'Pełny ekran', () => this.actions.toggleFullscreen());
 
+      // styl grafiki: bajkowy (domyślny) albo klasyczny (OpenGFX); zmiana = zapis i ponowne uruchomienie
+      title(box, 'Styl grafiki', true);
+      const styles = el('div', 'style-row', box);
+      styleButton(styles, 'Bajkowy', 'assets/sprites/', !g.prefs.classic, () => this.actions.setPref('classic', false));
+      styleButton(styles, 'Klasyczny', 'assets/classic/', !!g.prefs.classic, () => this.actions.setPref('classic', true));
+
       title(box, 'Ustawienia', true);
       const toggles = el('div', 'grid', box);
       toggle(toggles, 'sound', 'Dźwięk', g.prefs.sound, (v) => this.actions.setPref('sound', v));
       toggle(toggles, 'music', 'Muzyka', g.prefs.music, (v) => this.actions.setPref('music', v));
-      toggle(toggles, 'rail', 'Klasyczne', g.prefs.classic, (v) => this.actions.setPref('classic', v));
       toggle(toggles, 'coin', 'Pieniądze', g.settings.budget, (v) => {
         g.setSetting('budget', v);
         this.menu();
@@ -467,6 +472,17 @@ function bigButton(parent, iconName, label, onClick) {
   const b = el('button', 'big-btn', parent);
   b.innerHTML = icon(iconName, 48) + '<span>' + label + '</span>';
   b.addEventListener('click', onClick);
+  return b;
+}
+
+function styleButton(parent, label, dir, active, onPick) {
+  const b = el('button', 'style-btn' + (active ? ' on' : ''), parent);
+  b.innerHTML =
+    '<span class="style-pics"><img src="' + dir + 'res1_a.png" alt=""><img src="' + dir + 'com3_c.png" alt=""></span>' +
+    '<span class="style-label">' + label + '</span>';
+  b.addEventListener('click', () => {
+    if (!active) onPick();
+  });
   return b;
 }
 

@@ -125,9 +125,51 @@ META = {
 }
 
 
+# ---------- woda i brzegi (OpenGFX: rzeki z extra-plus-rivers.pnml) ----------
+# Nasze kawałki brzegu (src/render/renderer.js terrainNames): shore_e<k> – ląd przy krawędzi k,
+# shore_i<k> – zatoczka (ląd przy krawędziach k i k+1), shore_o<k> – cypelek (ląd tylko po przekątnej).
+# Krawędzie k w widoku: 0 = prawa-górna (NE w OpenTTD), 1 = prawa-dolna (SE), 2 = lewa-dolna (SW), 3 = lewa-górna (NW).
+WF = "sprites/png/terrain/waterfeatures/"
+BANKS = ["riverbank_temperate_ne", "riverbank_temperate_se", "riverbank_temperate_sw", "riverbank_temperate_nw"]
+# narożnik między krawędzią k i k+1: 0 = prawy wierzchołek, 1 = dolny, 2 = lewy, 3 = górny
+CORNER_VERTEX = [(64, 15), (32, 31), (0, 15), (32, 0)]
+
+
+def flat_tile(file):
+    return {"file": WF + file + ".gimp.png", "x": 1, "y": 1, "w": 64, "h": 31, "xoff": -31, "yoff": 0}
+
+
+def water_sprites(gfx):
+    """Obrazy 1x (64x32) dla wody i brzegów stylu klasycznego."""
+    def tile(spr):
+        return compose.fill_bottom_row(compose.building(gfx, {1: spr}, 1, [(1, 0, 0, 0, 0)], scale=1))
+
+    out = {}
+    water = tile(flat_tile("river_water"))
+    out["water_0"] = water
+    out["water_1"] = water
+    for k, bank in enumerate(BANKS):
+        out["shore_e%d" % k] = tile(flat_tile(bank))
+    # narożniki: z kafla "małych narożników" kanału zostawiamy tylko kawałek przy danym wierzchołku
+    corners = tile(flat_tile("canaldike_temperate_smallcorners"))
+    for k, (vx, vy) in enumerate(CORNER_VERTEX):
+        piece = corners.copy()
+        px = piece.load()
+        for y in range(piece.height):
+            for x in range(piece.width):
+                # współrzędne w rombie (wierzchołek górny kafla na y=H-32)
+                ty = y - (piece.height - 32)
+                near = min(range(4), key=lambda j: (x - CORNER_VERTEX[j][0]) ** 2 + ((ty - CORNER_VERTEX[j][1]) * 2) ** 2)
+                if near != k:
+                    px[x, y] = (0, 0, 0, 0)
+        out["shore_o%d" % k] = piece
+        out["shore_i%d" % k] = piece  # zatoczkę tworzą dwie skarpy; narożnik domyka styk
+    return out
+
+
 def method_for(name):
     """Sposób powiększania grafiki (porównanie metod: README, sekcja Styl Klasyczny)."""
-    if name.startswith("grass_"):
+    if name.startswith(("grass_", "water_", "shore_")):
         return "nearest"
     if name.startswith("veh_") or name in ("airport", "coal_plant"):
         return "esr_anime"
@@ -177,7 +219,7 @@ def chimney_tops(gfx, sprites, n, layers, chimney_ids, image):
         # pozycja w obrazku 1x (jak compose.building), potem ułamki
         top = min(min((sprites[s]["yoff"] + (a2 + b2) * 16 + compose.remap(d1, d2)[1]) for s, a2, b2, d1, d2 in layers if sprites.get(s)), 0)
         H = n * 32 - top
-        ox = n * 32 + (tx - ty) * 32 + compose.remap(dx, dy)[0] + spr["xoff"] + best[0]
+        ox = n * 32 - 1 + (tx - ty) * 32 + compose.remap(dx, dy)[0] + spr["xoff"] + best[0]
         oy = (H - n * 32) + (tx + ty) * 16 + compose.remap(dx, dy)[1] + spr["yoff"] + best[1] + 2
         out.append([round(ox / (n * 64), 3), round(oy / H, 3)])
     return out
@@ -203,12 +245,20 @@ def main():
         if im is None:
             print("  pomijam", name)
             continue
+        if name.startswith("grass_"):
+            im = compose.fill_bottom_row(im)
         im = upscale2(im, method_for(name), args.esrgan, soft_edges=True)
+        if name.startswith("grass_"):
+            im = compose.bleed(im)
         im.save(os.path.join(OUT, name + ".png"), optimize=True)
         names.append(name)
         if chim:
             smoke[name] = chimney_tops(gfx, sprites, n, layers, chim, im)
         print("  %-11s %dx%d  %s" % (name, im.width, im.height, method_for(name)))
+    for name, im in water_sprites(gfx).items():
+        im = compose.bleed(upscale2(im, "nearest"))
+        im.save(os.path.join(OUT, name + ".png"), optimize=True)
+        names.append(name)
     for kind, dirs in VEHICLES.items():
         for d, sid in dirs.items():
             name = "veh_%s_%s" % (kind, d)

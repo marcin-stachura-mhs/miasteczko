@@ -55,11 +55,40 @@ def building(root, sprites, n, layers, scale=2):
     diamond_h = n * 32
     H = max(diamond_h, diamond_h - top) if top < 0 else diamond_h
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    origin_x = W // 2
+    # kafel OpenTTD (64x31, xoff -31) ma górny wierzchołek między pikselami 0 i 1 sprite'a,
+    # nasz romb 64x32 – między pikselami 31 i 32 płótna -> punkt odniesienia o 1 px w lewo od środka
+    origin_x = W // 2 - 1
     origin_y = H - diamond_h  # górny wierzchołek działki
     for im, x, y in placed:
         canvas.alpha_composite(im, (origin_x + x, origin_y + y)) if origin_x + x >= 0 and origin_y + y >= 0 else _paste(canvas, im, origin_x + x, origin_y + y)
     return canvas.resize((W * scale, H * scale), Image.NEAREST)
+
+
+def bleed(im, px=3):
+    """Zakładka: kolory krawędzi rozlane o px pikseli poza romb (jak w kaflach rysowanych kodem),
+    żeby wygładzanie tekstur w WebGL nie odsłaniało szczelin między polami."""
+    from PIL import ImageFilter
+
+    a = im.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
+    rgb = Image.new("RGB", im.size, (0, 0, 0))
+    rgb.paste(im.convert("RGB"), mask=a)
+    m = a
+    for _ in range(px):
+        grown = rgb.filter(ImageFilter.MaxFilter(3))
+        rgb = Image.composite(rgb, grown, m)
+        m = m.filter(ImageFilter.MaxFilter(3))
+    out = rgb.convert("RGBA")
+    out.putalpha(Image.composite(im.getchannel("A"), m, a))
+    return out
+
+
+def fill_bottom_row(im):
+    """Kafel gruntu OpenTTD ma 31 wierszy, nasz romb 32: dolny wierzchołek dopełniamy przedostatnim wierszem
+    (inaczej między kaflami zostają kropki)."""
+    w, h = im.size
+    row = im.crop((0, h - 2, w, h - 1))
+    im.alpha_composite(row, (0, h - 1))
+    return im
 
 
 def _paste(canvas, im, x, y):

@@ -107,6 +107,16 @@ export class Renderer {
     const oldEmitters = this.emitters;
     this.emitters = [];
 
+    // najpierw cały teren (kafle mają zakładkę poza romb), dopiero potem drogi i tory –
+    // inaczej zakładka trawy z następnego pola przykrywa końcówki dróg poprzedniego
+    for (let ry = 0; ry < rh; ry++) {
+      for (let rx = 0; rx < rw; rx++) {
+        const [x, y] = cam.fromRot(rx, ry);
+        this.terrainNames(x, y, c.idx(x, y), this.names);
+        for (const name of this.names) tile(g, S[name], (rx - ry) * HW - HW, (rx + ry) * HH);
+      }
+    }
+
     for (let ry = 0; ry < rh; ry++) {
       for (let rx = 0; rx < rw; rx++) {
         const [x, y] = cam.fromRot(rx, ry);
@@ -114,9 +124,7 @@ export class Renderer {
         const sx = (rx - ry) * HW - HW;
         const sy = (rx + ry) * HH;
         const net = c.net[i];
-        // teren, brzegi; na wodzie pod drogą pomost mostu, na wierzchu barierki
-        this.terrainNames(x, y, i, this.names);
-        for (const name of this.names) tile(g, S[name], sx, sy);
+        // na wodzie pod drogą pomost mostu, na wierzchu barierki
         const water = c.terrain[i] === TERRAIN.WATER;
         let bridgeAxis = null;
         if (water && net & (NET.ROAD | NET.RAIL)) {
