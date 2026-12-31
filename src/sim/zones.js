@@ -40,6 +40,10 @@ export function computeDemand(stats, taxRate, budgetOn) {
     cDem -= t;
     iDem -= t;
   }
+  // działająca kolej przyciąga mieszkańców i sklepy
+  const rail = Math.min(stats.railStations || 0, 4);
+  r += rail * 0.05;
+  cDem += rail * 0.04;
   // duże miasto potrzebuje stadionu, portu i lotniska (jak w klasyku)
   if (res > 2500 && !stats.boosts.R) r = Math.min(r, 0.05);
   if (stats.iJobs > 900 && !stats.boosts.I) iDem = Math.min(iDem, 0.05);

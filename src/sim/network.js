@@ -1,16 +1,18 @@
 import { NET, TERRAIN } from '../config/constants.js';
+import { forEachStationCell } from './rail.js';
 
 const ACCESS_RANGE = 3;
 
-// access[i] = 1, jeśli pole jest najwyżej 3 pola od drogi lub torów (dojazd dla stref).
-export function computeAccess(c) {
+// access[i] = 1, jeśli pole jest najwyżej 3 pola od drogi (dojazd dla stref)
+// albo w zasięgu działającego dworca (rail – wynik computeRail; same tory dojazdu nie dają).
+export function computeAccess(c, rail) {
   const n = c.w * c.h;
   const dist = new Uint8Array(n).fill(255);
   const queue = new Int32Array(n);
   let head = 0;
   let tail = 0;
   for (let i = 0; i < n; i++) {
-    if (c.net[i] & (NET.ROAD | NET.RAIL)) {
+    if (c.net[i] & NET.ROAD) {
       dist[i] = 0;
       queue[tail++] = i;
     }
@@ -33,6 +35,7 @@ export function computeAccess(c) {
     }
   }
   for (let i = 0; i < n; i++) c.access[i] = dist[i] <= ACCESS_RANGE ? 1 : 0;
+  if (rail) forEachStationCell(c, rail, (i) => (c.access[i] = 1));
 }
 
 // Odległość od wody (0..4) – woda podnosi wartość terenu.

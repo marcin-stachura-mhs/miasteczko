@@ -1,0 +1,19 @@
+Dźwięki w tym katalogu pochodzą z OpenSFX 1.0.3 (https://www.openttd.org/downloads/opensfx-releases/latest),
+zestawu dźwięków dla OpenTTD. Zestaw OpenSFX jest udostępniony na licencji
+Creative Commons Attribution-ShareAlike 3.0 Unported (https://creativecommons.org/licenses/by-sa/3.0/).
+Zmiany: przycięcie, wyciszenie końcówki, konwersja do mono AAC 22 kHz. Zmienione pliki są udostępniane
+na tej samej licencji CC BY-SA 3.0.
+
+Pliki i autorzy oryginałów (opisy z OpenSFX):
+- train.m4a: "Diesel/electric train station departure". Original "Locomotive 1 Distant horn.wav" by "patchen". Edited by Janis Lukss. License: Creative Commons Attribution 3.0 Unported.
+- ship.m4a: "Ship horn". Original "ship2_bergen.aif" by Leon Milo. Edited by Wuzzy. License: Creative Commons Attribution 3.0 Unported.
+- plane_takeoff.m4a: "Early jet take off". Original "Passenger jet departs 2.wav" by "www.digifishmusic.com". Edited by "Wuzzy". License: Creative Commons Attribution 3.0 Unported.
+- plane_land.m4a: "Plane wheels touching ground". Original "CarStartSkidCrash.wav" by "musicmasta1". Edited by "Wuzzy". License: Creative Commons Zero 1.0.
+- build.m4a: "Splat (terraform/non-rail builds". By Janis Lukss. License: Creative Commons Attribution 3.0 Unported.
+- build_rail.m4a: "Splat (rail builds)". Original "kick_1.wav" by "jascha". Edited by "Wuzzy". License: Creative Commons Attribution 3.0 Unported.
+- water.m4a: "Splat (building docks/canals/river)". Original "splattt.mp3" by "SlykMrByches". Edited by "Wuzzy". License: Creative Commons Zero 1.0.
+- bridge.m4a: "Building bridge". Original "in the smithy 2.wav" by "l0calh05t". Edited by "Wuzzy". License: Creative Commons Attribution 3.0 Unported.
+- bulldoze.m4a: "Jackhammer". Original "air hammer half close.wav" by "Bluesy1905". Cut and edited by "Wuzzy". License: Creative Commons Attribution 3.0 Unported.
+- applause.m4a: "Applause". Original "Approx 850 - Enthusiast Audience.wav" by "lonemonk". Edited by "Wuzzy". License: Creative Commons Attribution 3.0 Unported.
+- good_year.m4a: "Good Year". By Janis Lukss. License: Creative Commons Attribution 3.0 Unported.
+- crossing.m4a: "Level crossing". Original "RRCrossing.wav" by "Mark_Ian". Edited by "Wuzzy". License: Creative Commons Zero 1.0.

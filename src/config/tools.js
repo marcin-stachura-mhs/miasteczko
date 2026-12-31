@@ -23,6 +23,7 @@ export const TOOLS = {
   road: { id: 'road', mode: 'line', icon: 'road', net: 1, label: 'Droga' },
   rail: { id: 'rail', mode: 'line', icon: 'rail', net: 2, label: 'Tory' },
   wire: { id: 'wire', mode: 'line', icon: 'wire', net: 4, label: 'Prąd' },
+  station: { id: 'station', mode: 'place', icon: 'sprite:station', building: 'station' },
   zoneR: { id: 'zoneR', mode: 'rect', icon: 'zoneR', zone: 1, label: 'Domy' },
   zoneC: { id: 'zoneC', mode: 'rect', icon: 'zoneC', zone: 2, label: 'Sklepy' },
   zoneI: { id: 'zoneI', mode: 'rect', icon: 'zoneI', zone: 3, label: 'Fabryki' },
@@ -45,7 +46,7 @@ export const TOOLS = {
 
 export const CATEGORIES = [
   { id: 'pan', icon: 'hand', tools: ['pan'] },
-  { id: 'roads', icon: 'road', tools: ['road', 'rail', 'wire'] },
+  { id: 'roads', icon: 'road', tools: ['road', 'rail', 'station', 'wire'] },
   { id: 'zones', icon: 'zones', tools: ['zoneR', 'zoneC', 'zoneI'] },
   { id: 'power', icon: 'power', tools: ['wind', 'solar', 'coal'] },
   { id: 'services', icon: 'services', tools: ['police', 'fire', 'school', 'hospital'] },

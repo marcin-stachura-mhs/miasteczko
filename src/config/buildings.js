@@ -5,6 +5,7 @@
 //  police/fire – promień ochrony
 //  value    – wpływ na wartość terenu (siła, promień)
 //  boost    – odblokowuje większy popyt dla strefy (jak stadion/port/lotnisko w klasyku)
+//  station  – dworzec kolejowy (zasięg dojazdu i wartości terenu, gdy jest połączony z innym)
 export const BUILDINGS = [
   null,
   { id: 1, key: 'police', size: 2, cost: 500, upkeep: 20, use: 2, police: 12 },
@@ -19,6 +20,8 @@ export const BUILDINGS = [
   { id: 10, key: 'stadium', size: 3, cost: 3000, upkeep: 20, use: 4, value: [10, 8], boost: 'R' },
   { id: 11, key: 'port', size: 3, cost: 4000, upkeep: 20, use: 3, pollution: 30, boost: 'I', needsWater: true },
   { id: 12, key: 'airport', size: 4, cost: 8000, upkeep: 40, use: 4, pollution: 40, boost: 'C' },
+  // dworzec: działa, gdy tory łączą go z innym dworcem (sim/rail.js)
+  { id: 13, key: 'station', size: 2, cost: 800, upkeep: 10, use: 1, station: true },
 ];
 
 export const BUILDING_BY_KEY = {};

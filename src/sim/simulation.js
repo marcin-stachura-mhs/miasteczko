@@ -5,6 +5,7 @@ import { computeOverlays } from './overlays.js';
 import { census, computeDemand, growZones } from './zones.js';
 import { monthlyBudget } from './budget.js';
 import { Disasters } from './disasters.js';
+import { computeRail } from './rail.js';
 
 /**
  * Główna pętla symulacji: co "miesiąc" przelicza sieci, wpływy, popyt, rozwój stref i finanse.
@@ -42,13 +43,16 @@ export class Simulation {
     const g = this.game;
     const c = g.city;
     if (c.netVersion !== this.lastNetVersion) {
-      computeAccess(c);
       this.waterDist = computeWaterDistance(c);
       this.lastNetVersion = c.netVersion;
     }
+    // kolej i dojazd za każdym razem: dworzec to budynek, jego postawienie nie zmienia sieci
+    g.rail = computeRail(c);
+    computeAccess(c, g.rail);
     g.power = computePower(c);
-    computeOverlays(c, this.waterDist, g.settings.problems);
+    computeOverlays(c, this.waterDist, g.settings.problems, g.rail);
     g.stats = census(c);
+    g.stats.railStations = g.rail.active;
     g.demand = computeDemand(g.stats, g.taxRate, g.settings.budget);
   }
 

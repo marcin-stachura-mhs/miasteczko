@@ -143,3 +143,48 @@ test('most: tylko prosty, z lądu na ląd', () => {
   const wire = ed.planNet(col(2, 3, 5), NET.WIRE);
   assert.ok(wire.cells.every((q) => q.ok));
 });
+
+test('przejazd kolejowy: droga w poprzek torów tak, wzdłuż i na zakręcie nie', () => {
+  const c = new City(12, 12);
+  const ed = new Editor(c);
+  const g = fakeGame(c);
+  const row = (y, x0, x1) => Array.from({ length: x1 - x0 + 1 }, (_, k) => c.idx(x0 + k, y));
+  const col = (x, y0, y1) => Array.from({ length: y1 - y0 + 1 }, (_, k) => c.idx(x, y0 + k));
+  ed.apply(ed.planNet(row(5, 1, 10), NET.RAIL), g);
+  const across = ed.planNet(col(4, 2, 8), NET.ROAD);
+  assert.ok(across.cells.every((q) => q.ok), 'prosto w poprzek');
+  ed.apply(across, g);
+  assert.equal(c.net[c.idx(4, 5)], NET.ROAD | NET.RAIL);
+  const along = ed.planNet(row(5, 6, 9), NET.ROAD);
+  assert.ok(along.cells.every((q) => !q.ok));
+  assert.equal(along.reason, 'crossing');
+  // zakręt drogi dokładnie na torach
+  const bend = ed.planNet([c.idx(7, 4), c.idx(7, 5), c.idx(8, 5)], NET.ROAD);
+  assert.equal(bend.cells.find((q) => q.i === c.idx(7, 5)).ok, false);
+  // tory wzdłuż istniejącej drogi też nie
+  const railAlong = ed.planNet(col(4, 1, 3), NET.RAIL);
+  assert.ok(railAlong.cells.some((q) => !q.ok));
+});
+
+test('kolej: dworce połączone torami działają i dają dojazd w zasięgu', async () => {
+  const { computeRail, railPath, STATION_RANGE } = await import('../src/sim/rail.js');
+  const c = new City(30, 12);
+  const ed = new Editor(c);
+  const g = fakeGame(c);
+  ed.apply(ed.planBuilding(1, 1, 'station'), g);
+  ed.apply(ed.planBuilding(20, 1, 'station'), g);
+  let rail = computeRail(c);
+  assert.equal(rail.active, 0, 'bez torów dworce nie działają');
+  const track = Array.from({ length: 17 }, (_, k) => c.idx(3 + k, 1));
+  ed.apply(ed.planNet(track, NET.RAIL), g);
+  rail = computeRail(c);
+  assert.equal(rail.active, 2);
+  const path = railPath(c, rail.stations[0].rails, rail.stations[1].rails);
+  assert.equal(path.length, 17);
+  // same tory nie dają dojazdu, działający dworzec – tak (w swoim zasięgu)
+  computeAccess(c);
+  assert.equal(c.access[c.idx(10, 8)], 0);
+  computeAccess(c, rail);
+  assert.equal(c.access[c.idx(2, 1 + STATION_RANGE - 1)], 1);
+  assert.equal(c.access[c.idx(10, 8)], 0, 'środek trasy jest poza zasięgiem dworców');
+});

@@ -74,7 +74,7 @@ def generate_iso_one(n):
     s = by_name[n]
     tpl = os.path.join(TEMPLATES, template_for(s) + ".png")
     current = os.path.join(RAW, n + ".png")
-    images = [tpl] + ([current] if os.path.exists(current) else [])
+    images = [tpl] + ([current] if os.path.exists(current) and not s.get("noref") else [])
     tree = not s.get("plate", True)
     prompt = (
         "Use your built-in image generation tool to create ONE game sprite by drawing it ON the first attached image "
@@ -91,6 +91,77 @@ def generate_iso_one(n):
         "the result yourself with local Python/PIL so the diamond matches the template exactly (1024x1024), then save."
     )
     return run_codex(prompt, images, RAW_ISO)
+
+
+# ---------- pojazdy (szablony z tools/make_vehicle_templates.py) ----------
+
+RAW_VEH = os.path.join(ART, "raw_vehicles")
+VEHICLE_DESC = {
+    "plane": "a small white passenger jet airliner with a blue stripe along the windows, two engines under the wings, "
+             "blue tail fin, rounded friendly toy-like proportions. It is flying: no ground, no shadow, no runway",
+    "ship": "a small river boat: red hull, white deck cabin with round windows, a little yellow funnel (no smoke), "
+            "a lifebuoy on the side. Only the boat: no water, no waves, no shadow",
+    "loco": "a modern red and yellow diesel locomotive with big cab windows at the FRONT end (the arrow side) and headlights; "
+            "only the locomotive: no rails, no ground, no shadow",
+    "wagon": "a green passenger railway coach with a row of windows and doors, matching a red-yellow locomotive; "
+             "both ends look the same; only the coach: no rails, no ground, no shadow",
+}
+DIR_WORDS = {
+    "n": "straight up the screen, away from the viewer (we see the back/tail end nearest to us)",
+    "ne": "towards the upper-right along the 1:2 slope (26.6 degrees), away from the viewer",
+    "e": "straight to the right, seen from the side at 30 degrees from above",
+    "se": "towards the lower-right along the 1:2 slope (26.6 degrees), towards the viewer",
+    "s": "straight down the screen, towards the viewer (the nose/front is nearest to us)",
+}
+VEH_RULES = """GEOMETRY – follow it exactly:
+- Strict 2:1 dimetric isometric projection (camera 30 degrees above the ground), orthographic: NO perspective, parallel edges stay parallel, vertical edges perfectly vertical.
+- The thick magenta boxes in the first image are the exact bounding volumes of the vehicle (in the plane template: fuselage, wings, tail). Draw a real, nicely shaped vehicle that fills those boxes – rounded where it should be – but keep its position, size, proportions and orientation exactly as the boxes show.
+- The thick magenta arrow starts at the FRONT of the vehicle and points in the direction of travel. The front/nose must be at the arrow.
+- Keep the canvas size (1024x1024) and the position/scale of the boxes unchanged; do not move or rescale the vehicle.
+OUTPUT: remove every magenta line (boxes, arrow, diamond, thin guides) from the result, fully transparent background (real alpha), nothing but the vehicle."""
+
+
+def generate_vehicles(names, workers=4):
+    """Najpierw kierunek bazowy każdego pojazdu, potem pozostałe z bazowym jako wzorem (ten sam pojazd)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    meta = json.load(open(os.path.join(TEMPLATES, "vehicles.json")))
+    os.makedirs(RAW_VEH, exist_ok=True)
+    names = names or list(meta)
+    todo_base, todo_rest = [], []
+    for n in names:
+        dirs = meta[n]["dirs"]
+        if not os.path.exists(os.path.join(RAW_VEH, "%s_%s.png" % (n, dirs[0]))):
+            todo_base.append((n, dirs[0], None))
+        base = os.path.join(RAW_VEH, "%s_%s.png" % (n, dirs[0]))
+        for d in dirs[1:]:
+            if not os.path.exists(os.path.join(RAW_VEH, "%s_%s.png" % (n, d))):
+                todo_rest.append((n, d, base))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        codes = list(pool.map(lambda a: generate_vehicle_one(*a), todo_base))
+        codes += list(pool.map(lambda a: generate_vehicle_one(*a), todo_rest))
+    return 1 if any(codes) else 0
+
+
+def generate_vehicle_one(name, d, base):
+    spec = load_spec()
+    tpl = os.path.join(TEMPLATES, "veh_%s_%s.png" % (name, d))
+    images = [tpl] + ([base] if base and os.path.exists(base) else [])
+    out = "%s_%s.png" % (name, d)
+    prompt = (
+        "Use your built-in image generation tool to create ONE game sprite of a vehicle by drawing it ON the first attached image "
+        "(an isometric construction template with magenta guide boxes and an arrow).\n\n"
+        + VEH_RULES
+        + f"\n\nThe vehicle travels {DIR_WORDS[d]}."
+        + f"\n\nCONTENT: {VEHICLE_DESC[name]}."
+        + ("\nThe second attached image is the SAME vehicle seen from another direction: copy its design, colours and details exactly, "
+           "only rotate it as the boxes and the arrow show." if len(images) > 1 else "")
+        + f"\n\nSTYLE: {spec['style']}\n\n"
+        f"Save the PNG as {out} in the current directory (overwrite if it exists). Do not create or modify any other files.\n"
+        "Work autonomously and never ask for approval: if the image tool returns a different canvas size, resize and align "
+        "the result yourself with local Python/PIL so the boxes match the template exactly (1024x1024), then save."
+    )
+    return run_codex(prompt, images, RAW_VEH)
 
 
 def run_codex(prompt, images, cwd=None):
@@ -151,6 +222,8 @@ if __name__ == "__main__":
         todo = [s["name"] for s in spec["sprites"] if not os.path.exists(os.path.join(RAW_ISO, s["name"] + ".png"))]
         print("do zrobienia:", " ".join(todo) or "nic")
         sys.exit(generate_iso(todo) if todo else 0)
+    if args[0] == "--vehicles":
+        sys.exit(generate_vehicles(args[1:]))
     if args[0] == "--iso":
         sys.exit(generate_iso(args[1:]))
     if args[0] == "--fix":

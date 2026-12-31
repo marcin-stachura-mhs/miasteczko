@@ -1,10 +1,26 @@
 import { audioContext, masterNode } from './audio.js';
+import { Samples } from './samples.js';
 
-/** Proste, miękkie efekty dźwiękowe syntezowane w locie (bez plików). */
+/**
+ * Efekty dźwiękowe: nagrania z OpenSFX (samples.js), a gdy ich brak – miękkie dźwięki syntezowane w locie.
+ */
 export class Sfx {
   constructor() {
     this.enabled = true;
     this.noise = null;
+    this.samples = new Samples();
+  }
+
+  /** Nagranie `name`; jeśli nie jest wczytane – fallback (dźwięk syntezowany). */
+  sample(name, vol, fallback, minGap) {
+    if (!this.out()) return;
+    if (!this.samples.play(name, vol, minGap) && fallback) fallback.call(this);
+  }
+
+  /** Pojazdy na ekranie: pociąg, przejazd, statek, samolot. */
+  vehicle(name) {
+    const vol = { train: 0.45, crossing: 0.25, ship: 0.4, plane_takeoff: 0.35, plane_land: 0.5 }[name];
+    this.sample(name, vol, null, name === 'crossing' ? 3 : 1.5);
   }
 
   out() {
@@ -61,20 +77,35 @@ export class Sfx {
     this.tone(880, 0.06, 'sine', 0.12);
   }
   build() {
-    this.tone(523, 0.12, 'triangle', 0.2);
-    this.tone(784, 0.16, 'triangle', 0.16, 0.06);
+    this.sample('build', 0.7, function () {
+      this.tone(523, 0.12, 'triangle', 0.2);
+      this.tone(784, 0.16, 'triangle', 0.16, 0.06);
+    });
   }
   road() {
-    this.noiseBurst(0.12, 0.18, 1400);
-    this.tone(330, 0.08, 'triangle', 0.1);
+    this.sample('build', 0.6, function () {
+      this.noiseBurst(0.12, 0.18, 1400);
+      this.tone(330, 0.08, 'triangle', 0.1);
+    });
+  }
+  rail() {
+    this.sample('build_rail', 0.7, this.road);
+  }
+  bridge() {
+    this.sample('bridge', 0.45, this.road);
+  }
+  water() {
+    this.sample('water', 0.6, this.zone);
   }
   zone() {
     this.tone(660, 0.1, 'sine', 0.15);
     this.tone(990, 0.12, 'sine', 0.1, 0.05);
   }
   bulldoze() {
-    this.noiseBurst(0.35, 0.3, 500);
-    this.tone(120, 0.25, 'square', 0.06, 0, 60);
+    this.sample('bulldoze', 0.45, function () {
+      this.noiseBurst(0.35, 0.3, 500);
+      this.tone(120, 0.25, 'square', 0.06, 0, 60);
+    });
   }
   error() {
     this.tone(220, 0.15, 'square', 0.08);
@@ -95,5 +126,9 @@ export class Sfx {
   fanfare() {
     const notes = [523, 659, 784, 1046, 784, 1046];
     notes.forEach((f, k) => this.tone(f, 0.25, 'triangle', 0.18, k * 0.12));
+    this.sample('applause', 0.35);
+  }
+  goodNews() {
+    this.sample('good_year', 0.6, this.fanfare);
   }
 }

@@ -15,7 +15,24 @@ export const TOOL_INFO = {
       'Przez rzekę zbudujesz most – tylko prosto, z brzegu na brzeg.',
     ],
   },
-  rail: { name: 'Tory', desc: 'Kolej daje dojazd tak jak droga.', help: ['Most kolejowy też musi być prosty.'] },
+  rail: {
+    name: 'Tory',
+    desc: 'Połącz torami dwa dworce – pojedzie pociąg.',
+    help: [
+      'Same tory nie dają dojazdu. Pociąg jeździ między dworcami.',
+      'Drogę możesz przeprowadzić w poprzek torów, ale nie wzdłuż nich.',
+      'Most kolejowy też musi być prosty.',
+    ],
+  },
+  station: {
+    name: 'Dworzec',
+    desc: 'Postaw przy torach. Dwa dworce połączone torami = pociąg.',
+    help: [
+      'Dworzec musi stać tuż przy torach.',
+      'Wokół działającego dworca domy, sklepy i fabryki mają dojazd i rosną szybciej.',
+      'Pociąg jeździ od dworca do dworca i z powrotem.',
+    ],
+  },
   wire: {
     short: 'Prąd',
     name: 'Linia prądu',

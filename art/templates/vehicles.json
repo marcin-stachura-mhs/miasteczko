@@ -1,0 +1,39 @@
+{
+  "plane": {
+    "tile": 520,
+    "dirs": [
+      "e",
+      "n",
+      "ne",
+      "se",
+      "s"
+    ],
+    "canvas": 1024
+  },
+  "ship": {
+    "tile": 720,
+    "dirs": [
+      "se",
+      "n",
+      "ne",
+      "e",
+      "s"
+    ],
+    "canvas": 1024
+  },
+  "loco": {
+    "tile": 760,
+    "dirs": [
+      "se",
+      "ne"
+    ],
+    "canvas": 1024
+  },
+  "wagon": {
+    "tile": 760,
+    "dirs": [
+      "se"
+    ],
+    "canvas": 1024
+  }
+}

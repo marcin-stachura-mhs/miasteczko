@@ -174,7 +174,8 @@
     {
       "name": "airport",
       "size": 4,
-      "desc": "small airport: runway with markings across the lot, terminal building with glass front, control tower, one white airplane parked"
+      "desc": "small airport. A long straight EMPTY runway (dark asphalt, white centre-line dashes, white threshold stripes at both ends) runs parallel to the lower-left edge of the diamond, from the left corner to the bottom corner, along that front edge, covering the front third of the lot from corner to corner. Behind it (upper-right two thirds): a terminal with a glass front, a control tower, a small apron and a car park. There is NO airplane anywhere – the runway and the apron are completely empty",
+      "noref": true
     },
     {
       "name": "res1_d",
@@ -279,6 +280,11 @@
       "name": "ind3_c",
       "size": 1,
       "desc": "big steel works with dark grey halls, orange cranes and glowing orange windows"
+    },
+    {
+      "name": "station",
+      "size": 2,
+      "desc": "small cheerful railway station: brick station building with a clock on a little tower, a long platform with a canopy along the lower-left edge of the lot, benches and flower pots. No railway tracks and no train on the lot (the game draws them)"
     }
   ]
 }

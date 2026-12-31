@@ -2,12 +2,13 @@ import { NET, ZONE } from '../config/constants.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { ZONE_POLLUTION } from '../config/zones.js';
 import { clamp } from '../core/util.js';
+import { forEachStationCell } from './rail.js';
 
 /**
  * Mapy wpływu liczone raz na miesiąc: zanieczyszczenie, zasięg policji/straży, przestępczość, wartość terenu.
- * waterDist – wynik computeWaterDistance (przeliczany tylko przy zmianach terenu).
+ * waterDist – wynik computeWaterDistance (przeliczany tylko przy zmianach terenu), rail – wynik computeRail.
  */
-export function computeOverlays(c, waterDist, problemsOn) {
+export function computeOverlays(c, waterDist, problemsOn, rail) {
   const n = c.w * c.h;
   const src = new Float32Array(n);
   const value = new Float32Array(n);
@@ -36,6 +37,9 @@ export function computeOverlays(c, waterDist, problemsOn) {
     if (working && def.fire) stamp(c, c.fireCov, cx, cy, def.fire, 255);
     if (def.value) stampAdd(c, value, cx, cy, def.value[1], def.value[0]);
   }
+
+  // działający dworzec podnosi wartość terenu wokół siebie
+  if (rail) forEachStationCell(c, rail, (i, k) => (value[i] += 30 * k));
 
   blur(c, src, 2);
   for (let i = 0; i < n; i++) c.pollution[i] = clamp(Math.round(src[i] * 3), 0, 255);

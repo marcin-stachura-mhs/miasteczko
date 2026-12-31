@@ -107,6 +107,7 @@ export class Dialogs {
       el('div', 'version', box).textContent =
         'Miasteczko · wersja ' + (typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev') + ' · ' +
         (off[offlineState.status] || '') + (offlineState.detail ? ' (' + offlineState.detail + ')' : '');
+      el('div', 'version', box).textContent = 'Dźwięki: OpenSFX (OpenTTD), licencja CC BY-SA 3.0';
     });
   }
 

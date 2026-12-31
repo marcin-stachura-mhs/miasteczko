@@ -38,7 +38,11 @@ export class Editor {
       if (c.net[i] & type) continue;
       // strefy same przewodzą prąd – linia nad nimi nie jest potrzebna i nie powinna ich kasować
       if (type === NET.WIRE && c.zone[i]) continue;
-      let ok =c.anchor[i] < 0 && c.fire[i] === 0 && !(c.zone[i] && c.level[i] > 0);
+      let ok = c.anchor[i] < 0 && c.fire[i] === 0 && !(c.zone[i] && c.level[i] > 0);
+      if (ok && type !== NET.WIRE && !crossingOk(c, cellList, n, type)) {
+        ok = false;
+        plan.reason = 'crossing';
+      }
       let cost = 0;
       if (c.isWater(i)) {
         cost = type === NET.ROAD ? COSTS.roadBridge : type === NET.RAIL ? COSTS.railBridge : COSTS.wireWater;
@@ -254,6 +258,28 @@ export class Editor {
 }
 
 const MAX_BRIDGE = 12;
+
+/**
+ * Droga i tory mogą dzielić pole tylko jako prosty przejazd w poprzek (nie wzdłuż, nie na zakręcie, nie na moście).
+ * Inaczej auta jeździłyby po torach.
+ */
+function crossingOk(c, cells, n, type) {
+  const i = cells[n];
+  const other = type === NET.ROAD ? NET.RAIL : NET.ROAD;
+  if (!(c.net[i] & other)) return true;
+  if (c.isWater(i)) return false;
+  // oś nowej trasy w tym polu: wg sąsiednich pól trasy (0 = wschód-zachód, 1 = północ-południe)
+  const axisTo = (j) => (Math.abs(j - i) === 1 ? 0 : 1);
+  const axes = [];
+  if (n > 0) axes.push(axisTo(cells[n - 1]));
+  if (n < cells.length - 1) axes.push(axisTo(cells[n + 1]));
+  if (!axes.length || (axes.length === 2 && axes[0] !== axes[1])) return false;
+  const x = i % c.w;
+  const y = (i - x) / c.w;
+  const m = c.netMask(x, y, other); // bity N=1, E=2, S=4, W=8
+  const otherAxis = m & 5 ? (m & 10 ? -1 : 1) : m & 10 ? 0 : axes[0] ^ 1;
+  return otherAxis === (axes[0] ^ 1);
+}
 
 /**
  * Most (droga/tory na wodzie) jest dozwolony tylko jako prosty odcinek z lądu na ląd.

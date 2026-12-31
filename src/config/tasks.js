@@ -1,5 +1,6 @@
 import { NET, ZONE } from './constants.js';
 import { BUILDINGS } from './buildings.js';
+import { computeRail } from '../sim/rail.js';
 
 // Zadania-samouczek: pokazywane po jednym; "hint" = kategoria paska narzędzi, którą podświetlamy.
 export const TASKS = [
@@ -21,6 +22,7 @@ export const TASKS = [
   { icon: 'special', text: 'Zbuduj stadion', hint: 'special', check: (s) => s.has.stadium },
   { icon: 'person', text: 'Miasto ma 3000 mieszkańców', check: (s) => s.pop >= 3000 },
   { icon: 'special', text: 'Zbuduj lotnisko', hint: 'special', check: (s) => s.has.airport },
+  { icon: 'rail', text: 'Połącz torami dwa dworce', hint: 'roads', check: (s) => s.railStations >= 2 },
 ];
 
 /** Zbiera liczby potrzebne do sprawdzania zadań. */
@@ -41,5 +43,6 @@ export function taskStats(c, population) {
       if (def.supply) s.plants++;
     }
   }
+  s.railStations = s.has.station ? computeRail(c).active : 0;
   return s;
 }

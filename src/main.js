@@ -45,6 +45,7 @@ function start(root, canvas, game, storage, atlas) {
   const sfx = new Sfx();
   const music = new Music();
   sfx.enabled = game.prefs.sound;
+  renderer.setVehicleSound((name) => sfx.vehicle(name));
   let paused = false;
 
   const thumbCache = {};
@@ -185,7 +186,10 @@ function start(root, canvas, game, storage, atlas) {
   });
   ev.on('year', () => autosave());
   ev.on('built', (e) => {
-    if (e.kind === 'net') sfx.road();
+    const overWater = e.cells.some((cell) => game.city.isWater(cell.i));
+    if (e.kind === 'net' && overWater && e.tool !== 'wire') sfx.bridge();
+    else if (e.kind === 'net') e.tool === 'rail' ? sfx.rail() : sfx.road();
+    else if (e.kind === 'water') sfx.water();
     else if (e.kind === 'zone') sfx.zone();
     else if (e.kind === 'bulldoze') sfx.bulldoze();
     else sfx.build();
@@ -196,6 +200,7 @@ function start(root, canvas, game, storage, atlas) {
     sfx.error();
     if (e.reason === 'money') hud.showToast(icon('coin', 32) + icon('close', 28), null, 1800);
     if (e.reason === 'water') hud.showToast(icon('water', 32) + icon('close', 28), null, 1800);
+    if (e.reason === 'crossing') hud.showToast(icon('rail', 32) + icon('road', 32) + icon('close', 28), null, 1800);
   });
   ev.on('grow', (cells) => {
     renderer.addSparkles(cells);
@@ -224,6 +229,7 @@ function start(root, canvas, game, storage, atlas) {
   // ---------- dźwięk (iOS wymaga gestu) ----------
   const unlock = () => {
     unlockAudio();
+    sfx.samples.load();
     if (game.prefs.music) music.setEnabled(true);
     window.removeEventListener('touchend', unlock);
     window.removeEventListener('mouseup', unlock);

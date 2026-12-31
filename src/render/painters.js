@@ -6,6 +6,7 @@
  * Każdy sprite: { name, canvas, oy } – oy = ile pikseli obrazu wystaje NAD górny wierzchołek rombu podstawy.
  */
 import { hash2, createRng } from '../core/rng.js';
+import { vehicleSprites } from './vehicleArt.js';
 
 const TW = 128;
 const TH = 64;
@@ -710,6 +711,7 @@ const FALLBACK = {
   stadium: [3, 34, '#e9e9e9', '#3fa34d', false, '#cfcabd'],
   port: [3, 20, '#d9d9d9', '#7a8a99', false, '#9aa3ab'],
   airport: [4, 30, '#eef3f7', '#8fb4cc', false, '#9aa3ab'],
+  station: [2, 38, '#c9714a', '#5b6b7a', true, '#cfcabd'],
 };
 
 export const BUILDING_SPRITE_NAMES = Object.keys(FALLBACK);
@@ -887,6 +889,7 @@ export function proceduralSprites() {
   });
   for (const name of BUILDING_SPRITE_NAMES) add(name, () => paintBuildingFallback(name));
   for (const name of TREE_SPRITE_NAMES) add(name, () => paintTreeFallback(name));
+  for (const v of vehicleSprites(makeCanvas)) list.push(v);
   return list;
 }
 

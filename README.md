@@ -32,12 +32,14 @@ Na iPadzie: otwórz stronę w Safari → „Udostępnij” → „Dodaj do ekran
 - **1 palec**: wybrane narzędzie. Drogi, tory i linie przeciąga się jednym ruchem (trasa w kształcie litery L, jak w Transport Tycoon). Strefy, drzewa, wodę i burzenie zaznacza się prostokątem. Budynek stawia się stuknięciem albo przeciągnięciem „ducha”.
 - **✓ / ✗**: każdą budowę trzeba zatwierdzić. Nowe dotknięcie zamiast ✓ przesuwa podgląd.
 - **Karta narzędzia**: pokazuje, co jest wybrane, wraz z krótkim opisem. Przycisk „?” otwiera pomoc i poradnik „Jak grać”.
-- **Zadania**: samouczek w lewym górnym rogu (18 kroków). Oko podświetla właściwy przycisk.
+- **Zadania**: samouczek w lewym górnym rogu (19 kroków). Oko podświetla właściwy przycisk.
 - **2 palce**: przesuwanie i przybliżanie mapy.
 - **Rączka**: przesuwanie jednym palcem, a stuknięcie pokazuje informacje o polu.
 - **↶**: cofnięcie ostatniej budowy (z refundacją pieniędzy).
 - **⟲ / ⟳**: płynny obrót widoku o 90°, żeby zajrzeć za wysokie budynki. Budynki znikają na czas obrotu, a kompas pokazuje północ (N) i południe (S).
 - **Mosty**: tylko proste, z brzegu na brzeg (do 12 pól). Linie prądu mogą iść nad wodą dowolnie.
+- **Kolej**: tory same nie dają dojazdu. Dwa dworce połączone torami uruchamiają pociąg (lokomotywa z obu stron, więc zawraca bez manewrów). Wokół działającego dworca (7 pól) strefy mają dojazd i wyższą wartość terenu, a kolej podnosi popyt na domy i sklepy. Droga może przeciąć tory tylko prosto w poprzek.
+- **Ruch**: auta jeżdżą tylko po drogach, statki płyną środkiem rzeki od brzegu do brzegu mapy (z portem są dwa), samoloty lądują na lotnisku i startują z niego, lecąc w 8 kierunkach.
 - **Domy → bloki**: poziom 2 wymaga wartości terenu 60 (★★), poziom 3 wymaga 115 (★★★). Wartość podnoszą parki, plac zabaw, szkoła, szpital i woda, a obniża ją dym z fabryk.
 
 ## Tryb dla dzieci
@@ -100,3 +102,23 @@ npm run sprites                                  # art/raw → public/assets/spr
 ```
 
 Brakujące PNG gra zastępuje automatycznie proceduralnymi budynkami zapasowymi.
+
+### Pojazdy
+
+Samolot i statek mają 5 kierunków bazowych (N, NE, E, SE, S), lokomotywa 2, wagon 1; resztę daje odbicie lustrzane.
+Szablony (`tools/make_vehicle_templates.py`) to bryły pomocnicze rzutowane tak samo jak plansza, ze strzałką od dziobu.
+Codex najpierw rysuje kierunek bazowy, a pozostałe dostają go jako wzór, żeby to był ten sam pojazd.
+Do czasu wygenerowania PNG gra rysuje pojazdy z tych samych brył (`src/render/vehicleArt.js`).
+
+```bash
+python3 tools/make_vehicle_templates.py          # art/templates/veh_*.png
+python3 tools/codex_gen.py --vehicles            # art/raw_vehicles/<pojazd>_<kierunek>.png
+python3 tools/process_vehicles.py                # -> public/assets/sprites/veh_*.png (środek pojazdu = środek obrazka)
+```
+
+## Dźwięki
+
+Efekty budowy, pociągu, statku i samolotu pochodzą z [OpenSFX](https://www.openttd.org/downloads/opensfx-releases/latest)
+(zestaw dźwięków OpenTTD), licencja [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+Pliki są przycięte i przekonwertowane do mono AAC; autorzy oryginałów: `public/assets/sounds/CREDITS.txt`.
+Gdy nagranie się nie wczyta, gra gra dźwięk syntezowany. Muzyczka jest generowana w przeglądarce.

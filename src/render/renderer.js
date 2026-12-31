@@ -5,6 +5,9 @@ import { createGL, uploadTexture, QuadBuffer, packColor, WHITE } from './gl.js';
 import { hash2 } from '../core/rng.js';
 import { Traffic } from './traffic.js';
 import { SMOKE } from '../config/effects.js';
+import { Trains } from './trains.js';
+import { Ships } from './ships.js';
+import { Planes } from './planes.js';
 
 const HW = TILE_W / 2;
 const HH = TILE_H / 2;
@@ -52,6 +55,9 @@ export class Renderer {
     this.time = 0;
     this.pixelRatio = 1;
     this.traffic = new Traffic(game, camera);
+    this.trains = new Trains(game, camera);
+    this.ships = new Ships(game, camera);
+    this.planes = new Planes(game, camera);
     this.flat = new QuadBuffer(this.ctx, 8192, false); // siatka do płynnego obrotu
     this.rotAnim = null; // { dir, t, pivot }
     this.fadeIn = 1;
@@ -68,6 +74,13 @@ export class Renderer {
     this.canvas.style.width = cssW + 'px';
     this.canvas.style.height = cssH + 'px';
     this.camera.setViewport(cssW, cssH);
+  }
+
+  /** Dźwięki pojazdów widocznych na ekranie (pociąg, statek, samolot). */
+  setVehicleSound(fn) {
+    this.trains.onSound = fn;
+    this.ships.onSound = fn;
+    this.planes.onSound = fn;
   }
 
   invalidate() {
@@ -349,8 +362,13 @@ export class Renderer {
     if (this.fadeIn < 1) this.fadeIn = Math.min(1, this.fadeIn + dt / FADE_IN_TIME + 0.001);
     gl.uniform1f(P.sprite.alpha, this.fadeIn);
     this.traffic.update(dt);
+    this.trains.update(dt);
+    this.ships.update(dt);
+    this.planes.update(dt);
     this.cars.reset();
+    this.ships.draw(this.cars, this.sprites);
     this.traffic.draw(this.cars, this.sprites);
+    this.trains.draw(this.cars, this.sprites);
     this.cars.upload();
     this.cars.draw();
     this.objects.draw();
@@ -395,6 +413,8 @@ export class Renderer {
     const o = this.overlay;
     o.reset();
     this.updateSmoke(dt);
+    // samoloty nad dachami
+    this.planes.draw(o, S);
 
     // ogień
     const frame = Math.floor(this.time * 8) % 4;
