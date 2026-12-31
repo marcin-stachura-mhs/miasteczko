@@ -5,6 +5,14 @@
  * W obu przypadkach postęp trafia do UpdateOverlay, a przed restartem gra robi autozapis (beforeRestart).
  */
 const CHECK_EVERY = 30 * 60 * 1000;
+
+/** Stan trybu offline – pokazywany na dole menu (do sprawdzenia na urządzeniu). */
+export const offlineState = { status: 'off', detail: '' };
+
+function setState(status, detail) {
+  offlineState.status = status;
+  offlineState.detail = detail || '';
+}
 const APPCACHE_FLAG = 'miasteczko.offline';
 
 export function setupOffline(overlay, beforeRestart) {
@@ -18,12 +26,14 @@ export function setupOffline(overlay, beforeRestart) {
   const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if ('serviceWorker' in navigator && secure) setupServiceWorker(overlay, beforeRestart);
   else if (window.applicationCache) setupAppCache(overlay, beforeRestart);
+  else setState('unsupported', secure ? '' : 'wymaga https');
 }
 
 function setupServiceWorker(overlay, beforeRestart) {
   const sw = navigator.serviceWorker;
   const firstInstall = !sw.controller;
   let restarting = false;
+  setState(sw.controller ? 'ready' : 'downloading');
 
   sw.addEventListener('message', (e) => {
     const m = e.data || {};
@@ -32,8 +42,9 @@ function setupServiceWorker(overlay, beforeRestart) {
       overlay.step('download', m.loaded / m.total, megabytes(m.loaded) + ' / ' + megabytes(m.total));
     } else if (m.type === 'progress' && m.phase === 'install' && !firstInstall) {
       overlay.step('install', m.loaded / m.total);
-    } else if (m.type === 'activated' && firstInstall) {
-      overlay.finish('Gotowe! Gra działa bez internetu');
+    } else if (m.type === 'activated') {
+      setState('ready');
+      if (firstInstall) overlay.finish('Gotowe! Gra działa bez internetu');
     }
   });
 
@@ -53,7 +64,7 @@ function setupServiceWorker(overlay, beforeRestart) {
     overlay.restart(() => location.reload());
   });
 
-  sw.register('sw.js').then((reg) => {
+  const onRegistered = (reg) => {
     if (reg.waiting && sw.controller) activate(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const worker = reg.installing;
@@ -67,7 +78,8 @@ function setupServiceWorker(overlay, beforeRestart) {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) check();
     });
-  });
+  };
+  sw.register('sw.js').then(onRegistered, (err) => setState('error', String((err && err.message) || err).slice(0, 80)));
 }
 
 function setupAppCache(overlay, beforeRestart) {
@@ -83,11 +95,16 @@ function setupAppCache(overlay, beforeRestart) {
     if (!downloading) return;
     if (e.lengthComputable) overlay.step('download', e.loaded / e.total, e.loaded + ' / ' + e.total);
   });
+  setState(hadOffline ? 'ready' : 'downloading');
   ac.addEventListener('cached', () => {
+    setState('ready');
     safeSet(APPCACHE_FLAG, '1');
     overlay.finish('Gotowe! Gra działa bez internetu');
   });
-  ac.addEventListener('noupdate', () => safeSet(APPCACHE_FLAG, '1'));
+  ac.addEventListener('noupdate', () => {
+    setState('ready');
+    safeSet(APPCACHE_FLAG, '1');
+  });
   ac.addEventListener('updateready', () => {
     overlay.open('update');
     overlay.step('download', 1);
@@ -103,6 +120,7 @@ function setupAppCache(overlay, beforeRestart) {
     overlay.restart(() => location.reload());
   });
   ac.addEventListener('error', () => {
+    if (!hadOffline) setState('error', 'AppCache');
     if (downloading) overlay.hide(); // np. brak internetu w trakcie – spróbujemy przy następnym sprawdzeniu
     downloading = false;
   });

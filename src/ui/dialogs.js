@@ -6,6 +6,7 @@ import { ZONE_CAPACITY, LEVEL_LAND_VALUE, zoneSprite } from '../config/zones.js'
 import { SLOTS } from '../save/storage.js';
 import { TOOL_INFO, GUIDE } from '../config/help.js';
 import { TOOLS } from '../config/tools.js';
+import { offlineState } from '../pwa/offline.js';
 
 const MILESTONE_NAMES = {
   osada: 'Osada',
@@ -102,7 +103,10 @@ export class Dialogs {
             '<span class="plus">+' + formatNumber(b.income) + '</span> <span class="minus">−' + formatNumber(b.expense) + '</span> / mies.';
         }
       }
-      el('div', 'version', box).textContent = 'Miasteczko · wersja ' + (typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev');
+      const off = { ready: 'offline ✓', downloading: 'pobieram do offline…', error: 'offline: błąd', unsupported: 'offline niedostępny', off: 'offline wyłączony (dev)' };
+      el('div', 'version', box).textContent =
+        'Miasteczko · wersja ' + (typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev') + ' · ' +
+        (off[offlineState.status] || '') + (offlineState.detail ? ' (' + offlineState.detail + ')' : '');
     });
   }
 
