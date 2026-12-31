@@ -17,7 +17,7 @@ export function computeOverlays(c, waterDist, problemsOn, rail) {
 
   for (let i = 0; i < n; i++) {
     if (c.zone[i] && c.level[i]) src[i] += ZONE_POLLUTION[c.zone[i]][c.level[i]];
-    if (c.net[i] & NET.ROAD) src[i] += 2;
+    if (c.net[i] & NET.ROAD) src[i] += c.railCov[i] ? 1 : 2; // przy dworcu mniej aut
     if (c.tree[i]) {
       src[i] -= 5;
       value[i] += 6;

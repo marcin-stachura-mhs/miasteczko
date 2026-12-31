@@ -1,3 +1,4 @@
+import { TRAFFIC_JAM_POP } from '../sim/zones.js';
 import { el, formatNumber } from '../core/util.js';
 import { icon } from './icons.js';
 import { MAP_SIZES, ZONE } from '../config/constants.js';
@@ -71,6 +72,7 @@ export class Dialogs {
       const toggles = el('div', 'grid', box);
       toggle(toggles, 'sound', 'Dźwięk', g.prefs.sound, (v) => this.actions.setPref('sound', v));
       toggle(toggles, 'music', 'Muzyka', g.prefs.music, (v) => this.actions.setPref('music', v));
+      toggle(toggles, 'rail', 'Klasyczne', g.prefs.classic, (v) => this.actions.setPref('classic', v));
       toggle(toggles, 'coin', 'Pieniądze', g.settings.budget, (v) => {
         g.setSetting('budget', v);
         this.menu();
@@ -107,7 +109,8 @@ export class Dialogs {
       el('div', 'version', box).textContent =
         'Miasteczko · wersja ' + (typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev') + ' · ' +
         (off[offlineState.status] || '') + (offlineState.detail ? ' (' + offlineState.detail + ')' : '');
-      el('div', 'version', box).textContent = 'Dźwięki: OpenSFX (OpenTTD), licencja CC BY-SA 3.0';
+      el('div', 'version', box).textContent =
+        'Dźwięki: OpenSFX (OpenTTD), CC BY-SA 3.0' + (g.prefs.classic ? ' · Grafiki klasyczne: OpenGFX (OpenTTD), GPL v2' : '');
     });
   }
 
@@ -301,7 +304,12 @@ export class Dialogs {
         if (st.residents > 2500 && !st.boosts.R) needs.push('stadionu (więcej domów)');
         if (st.cJobs > 900 && !st.boosts.C) needs.push('lotniska (więcej sklepów)');
         if (st.iJobs > 900 && !st.boosts.I) needs.push('portu (więcej fabryk)');
+        if (st.residents > TRAFFIC_JAM_POP && !st.railStations) needs.push('kolei – są korki (połącz torami dwa dworce)');
         if (needs.length) el('p', 'info-note', box).textContent = 'Miasto potrzebuje ' + needs.join(', ') + '!';
+        if (st.railStations) {
+          el('p', 'info-lead', box).textContent =
+            'Pociąg jeździ! Przy dworcach domy, sklepy i fabryki rosną szybciej i łatwiej o bloki, a na drogach jest mniej aut.';
+        }
       } else if (kind === 'money') {
         title(box, 'Pieniądze');
         if (!g.settings.budget) {
@@ -373,6 +381,8 @@ export class Dialogs {
       thumb = def.key;
       if (def.supply) parts.push(icon('power', 22) + '<b>' + def.supply + '</b>');
       if (def.use) parts.push(status('power', c.powered[a]));
+      // dworzec: czy jeździ do niego pociąg
+      if (def.station) parts.push(status('rail', c.railCov[a]));
     } else if (c.zone[i]) {
       const z = c.zone[i];
       if (c.level[i]) thumb = zoneSprite(z, c.level[i], c.variant[i]);
@@ -381,6 +391,7 @@ export class Dialogs {
       if (cap) parts.push(icon(z === ZONE.R ? 'person' : 'coin', 22) + '<b>' + cap + '</b>');
       parts.push(status('power', c.powered[i]));
       parts.push(status('road', c.access[i]));
+      if (c.railCov[i]) parts.push(icon('rail', 22)); // dworzec w pobliżu – szybszy rozwój
       parts.push(stars(c.landValue[i]));
     } else if (c.tree[i]) {
       thumb = 'tree_a';
@@ -471,7 +482,7 @@ function toggle(parent, iconName, label, value, onChange) {
 }
 
 function status(kind, ok) {
-  return '<span class="status ' + (ok ? 'ok' : 'bad') + '">' + icon(kind === 'power' ? 'power' : 'road', 22) + '</span>';
+  return '<span class="status ' + (ok ? 'ok' : 'bad') + '">' + icon(kind, 22) + '</span>';
 }
 
 function stars(v) {

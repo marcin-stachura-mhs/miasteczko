@@ -26,11 +26,12 @@ export const TOOL_INFO = {
   },
   station: {
     name: 'Dworzec',
-    desc: 'Postaw przy torach. Dwa dworce połączone torami = pociąg.',
+    desc: 'Postaw tuż przy torach. Dwa dworce połączone torami = pociąg.',
     help: [
-      'Dworzec musi stać tuż przy torach.',
-      'Wokół działającego dworca domy, sklepy i fabryki mają dojazd i rosną szybciej.',
-      'Pociąg jeździ od dworca do dworca i z powrotem.',
+      'Dworzec zajmuje jedno pole i musi dotykać torów.',
+      'Przy działającym dworcu domy, sklepy i fabryki mają dojazd, rosną szybciej i łatwiej o bloki.',
+      'Kolej zabiera ludzi z aut: mniej korków i spalin.',
+      'Duże miasto bez kolei się korkuje i przestaje rosnąć.',
     ],
   },
   wire: {

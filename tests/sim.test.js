@@ -175,16 +175,24 @@ test('kolej: dworce połączone torami działają i dają dojazd w zasięgu', as
   ed.apply(ed.planBuilding(20, 1, 'station'), g);
   let rail = computeRail(c);
   assert.equal(rail.active, 0, 'bez torów dworce nie działają');
-  const track = Array.from({ length: 17 }, (_, k) => c.idx(3 + k, 1));
+  const track = Array.from({ length: 18 }, (_, k) => c.idx(2 + k, 1));
   ed.apply(ed.planNet(track, NET.RAIL), g);
   rail = computeRail(c);
   assert.equal(rail.active, 2);
   const path = railPath(c, rail.stations[0].rails, rail.stations[1].rails);
-  assert.equal(path.length, 17);
+  assert.equal(path.length, 18);
   // same tory nie dają dojazdu, działający dworzec – tak (w swoim zasięgu)
   computeAccess(c);
   assert.equal(c.access[c.idx(10, 8)], 0);
   computeAccess(c, rail);
   assert.equal(c.access[c.idx(2, 1 + STATION_RANGE - 1)], 1);
   assert.equal(c.access[c.idx(10, 8)], 0, 'środek trasy jest poza zasięgiem dworców');
+});
+
+test('kolej a rozwój: korki bez kolei, premia z dworcami', () => {
+  const big = { residents: 3000, cJobs: 2000, iJobs: 2000, boosts: { R: true, C: true, I: true } };
+  const noRail = computeDemand({ ...big, residents: 1600, cJobs: 1600, iJobs: 1600 }, 7, false);
+  assert.ok(noRail.R <= 0.1 && noRail.C <= 0.1, 'duże miasto bez kolei – korki');
+  const withRail = computeDemand({ ...big, residents: 1600, cJobs: 1600, iJobs: 1600, railStations: 2 }, 7, false);
+  assert.ok(withRail.R > noRail.R);
 });

@@ -17,7 +17,7 @@ export class Game {
     this.editor = new Editor(null);
     this.sim = new Simulation(this);
     this.speed = 1;
-    this.prefs = { sound: true, music: true };
+    this.prefs = { sound: true, music: true, classic: false };
   }
 
   newCity({ size, seed, settings }) {

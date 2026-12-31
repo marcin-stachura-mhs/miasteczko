@@ -25,6 +25,8 @@ export class Planes {
     this.planes = [];
     this.key = '';
     this.onSound = null;
+    this.runway = RUNWAY; // styl grafik może mieć pas w innym miejscu
+    this.scale = PLANE_SCALE;
   }
 
   // pasy wszystkich lotnisk w obróconym widoku: { a: [rx, ry], b: [rx, ry] } (a -> b wzdłuż pasa)
@@ -43,8 +45,9 @@ export class Planes {
       const ax = Math.min.apply(null, corners.map((p) => p[0]));
       const ay = Math.min.apply(null, corners.map((p) => p[1]));
       // budynki są odbijane lustrzanie przy nieparzystym obrocie: pas przechodzi wtedy na oś ry
-      if (cam.rot % 2 === 0) out.push({ a: [ax + RUNWAY.from, ay + RUNWAY.off], b: [ax + RUNWAY.to, ay + RUNWAY.off] });
-      else out.push({ a: [ax + RUNWAY.off, ay + RUNWAY.from], b: [ax + RUNWAY.off, ay + RUNWAY.to] });
+      const R = this.runway;
+      if (cam.rot % 2 === 0) out.push({ a: [ax + R.from, ay + R.off], b: [ax + R.to, ay + R.off] });
+      else out.push({ a: [ax + R.off, ay + R.from], b: [ax + R.off, ay + R.to] });
     }
     return out;
   }
@@ -165,8 +168,8 @@ export class Planes {
       if (p.phase === 'gap') continue;
       const [rx, ry] = p.pos;
       // cień na ziemi, potem samolot nad nim
-      if (p.alt > 0) drawVehicle(buf, S, 'plane', p.dir[0], p.dir[1], rx, ry, 0, SHADOW, PLANE_SCALE * 0.9);
-      drawVehicle(buf, S, 'plane', p.dir[0], p.dir[1], rx, ry, p.alt, undefined, PLANE_SCALE);
+      if (p.alt > 0) drawVehicle(buf, S, 'plane', p.dir[0], p.dir[1], rx, ry, 0, SHADOW, this.scale * 0.9);
+      drawVehicle(buf, S, 'plane', p.dir[0], p.dir[1], rx, ry, p.alt, undefined, this.scale);
     }
   }
 }

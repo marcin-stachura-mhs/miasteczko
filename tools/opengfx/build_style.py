@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Styl graficzny "Klasyczny" z OpenGFX (grafiki OpenTTD, GPL v2) -> public/assets/classic/.
+
+Źródła (nie trzymamy ich w repozytorium):
+  OpenGFX 8.0:        https://github.com/OpenTTD/OpenGFX (tag 8.0) – PNG i definicje sprite'ów (.pnml)
+  OpenTTD town_land.h: https://github.com/OpenTTD/OpenTTD/blob/master/src/table/town_land.h
+                       – jak złożyć dom z gruntu i budynku (przesunięcia)
+
+Użycie:
+  python3 tools/opengfx/build_style.py --opengfx ŚCIEŻKA/OpenGFX-8.0 --town-land ŚCIEŻKA/town_land.h
+
+Wynik: PNG o tych samych nazwach co grafiki gry (public/assets/sprites), skalowane x2 bez wygładzania,
+manifest.json (lista) i meta.json (pas startowy, pociąg, kominy). Czego tu nie ma, gra bierze ze stylu domyślnego.
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import compose  # noqa: E402
+import houses  # noqa: E402
+from pnml import Pnml  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "public", "assets", "classic")
+
+CONCRETE = 1420
+APRON = 2634
+
+# ---------- przepisy ----------
+# Dom z OpenTTD: ("house", id_domu, wariant_koloru). Warstwy: (sprite, kafel_x, kafel_y, dx, dy).
+ZONES = {
+    "res1_a": ("house", 24, 0),
+    "res1_b": ("house", 24, 2),
+    "res1_c": ("house", 26, 1),
+    "res1_d": ("house", 26, 2),
+    "res1_e": ("house", 25, 0),
+    "res1_f": ("house", 6, 0),
+    "res2_a": ("house", 27, 0),
+    "res2_b": ("house", 27, 2),
+    "res2_c": ("house", 2, 0),
+    "res2_d": ("house", 29, 0),
+    "res2_e": ("house", 29, 2),
+    "res3_a": ("house", 0, 0),
+    "res3_b": ("house", 1, 0),
+    "res3_c": ("house", 28, 2),
+    "res3_d": ("house", 4, 0),
+    "com1_a": ("house", 14, 0),
+    "com1_b": ("house", 13, 0),
+    "com1_c": ("house", 39, 0),
+    "com1_d": ("house", 31, 0),
+    "com2_a": ("house", 15, 0),
+    "com2_b": ("house", 16, 0),
+    "com2_c": ("house", 19, 0),
+    "com2_d": ("house", 1, 2),
+    "com3_a": ("house", 17, 0),
+    "com3_b": ("house", 28, 0),
+    "com3_c": ("house", 30, 0),
+    "com3_d": ("house", 36, 0),
+    "ind1_a": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2063, 0, 0, 0, 0)]),
+    "ind1_b": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2066, 0, 0, 0, 0)]),
+    "ind1_c": ("house", 18, 0),
+    "ind1_d": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2069, 0, 0, 0, 0)]),
+    "ind2_a": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2152, 0, 0, 0, 0)]),
+    "ind2_b": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2190, 0, 0, 0, 0)]),
+    "ind2_c": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2151, 0, 0, 0, 0)]),
+    "ind2_d": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2171, 0, 0, 0, 0)]),
+    "ind3_a": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2050, 0, 0, 0, 0)], [2050]),
+    "ind3_b": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2169, 0, 0, 0, 0)], [2169]),
+    "ind3_c": ("layers", 1, [(CONCRETE, 0, 0, 0, 0), (2193, 0, 0, 0, 0)], [2193]),
+}
+
+
+def lot(n, ground=CONCRETE):
+    return [(ground, x, y, 0, 0) for y in range(n) for x in range(n)]
+
+
+BUILDINGS = {
+    "park": ("house", 11, 0),
+    "playground": ("layers", 2, "PLAYGROUND"),
+    "station": ("layers", 1, [(APRON, 0, 0, 0, 0), (1073, 0, 0, 0, 0)]),
+    # elektrownia 3x3: chłodnie z tyłu, budynek z kominem, transformatory
+    "coal_plant": ("layers", 3, lot(3) + [
+        (2047, 0, 0, 0, 0), (2046, 1, 0, 0, 0), (2054, 2, 0, 0, 0),
+        (2050, 0, 1, 0, 0), (2049, 1, 1, 0, 0), (2053, 2, 1, 0, 0),
+        (2052, 1, 2, 0, 0),
+    ], [2050]),
+    # lotnisko 4x4: pas startowy wzdłuż przedniej-lewej krawędzi (rząd y=3), pusty
+    "airport": ("layers", 4, lot(4, APRON) + [
+        (2649, 0, 3, 0, 0), (2645, 1, 3, 0, 0), (2646, 2, 3, 0, 0), (2649, 3, 3, 0, 0),
+        (2651, 3, 0, 0, 0), (2650, 1, 0, 0, 0), (2653, 0, 1, 0, 0), (2655, 2, 1, 0, 0),
+    ]),
+    # trawa (płaski kafel terenu OpenGFX) – trzy nazwy wariantów trawy w grze
+    "grass_0": ("layers", 1, [(3981, 0, 0, 0, 0)]),
+    "grass_1": ("layers", 1, [(3981, 0, 0, 0, 0)]),
+    "grass_2": ("layers", 1, [(3981, 0, 0, 0, 0)]),
+    # drzewa: kilka drzew na polu, jak w OpenTTD
+    "tree_a": ("layers", 1, [(1607, 0, 0, 4, 4), (1606, 0, 0, 11, 5), (1607, 0, 0, 6, 11)]),
+    "tree_b": ("layers", 1, [(1593, 0, 0, 4, 5), (1592, 0, 0, 11, 4), (1593, 0, 0, 8, 11)]),
+    "tree_c": ("layers", 1, [(1579, 0, 0, 5, 4), (1580, 0, 0, 11, 7), (1579, 0, 0, 5, 11)]),
+}
+
+# Pojazdy: kierunki n, ne, e, se, s = widoki OpenTTD 0..4
+VEHICLES = {
+    "plane": {"n": 3749, "ne": 3750, "e": 3751, "se": 3752, "s": 3753},  # Darwin 300
+    "ship": {"n": 3685, "ne": 3686, "e": 3687, "se": 3688, "s": 3689},  # prom pasażerski
+    "loco": {"ne": 2942, "se": 2944},  # SH 125
+    "wagon": {"se": 2736},  # wagon pasażerski
+}
+
+META = {
+    "runway": {"off": 3.5, "from": 0.15, "to": 3.85},
+    "trainSpacing": 0.5,
+    "trainCars": 6,
+    "planeScale": 1.0,
+}
+
+
+def house_layers(tiles, hid, variant):
+    e = houses.finished(tiles, hid, variant)
+    layers = []
+    if isinstance(e["ground"], int):
+        layers.append((e["ground"], 0, 0, 0, 0))
+    if isinstance(e["bld"], int):
+        layers.append((e["bld"], 0, 0, e["dx"], e["dy"]))
+    return layers
+
+
+def resolve(recipe, tiles):
+    kind = recipe[0]
+    if kind == "house":
+        return 1, house_layers(tiles, recipe[1], recipe[2]), []
+    n, layers = recipe[1], recipe[2]
+    if layers == "PLAYGROUND":
+        layers = [(t[0], x, y, t[3], t[4]) for (x, y), hid in (((0, 0), 11), ((1, 0), 12), ((0, 1), 12), ((1, 1), 10))
+                  for t in house_layers(tiles, hid, 0)]
+    return n, layers, recipe[3] if len(recipe) > 3 else []
+
+
+def chimney_tops(gfx, sprites, n, layers, chimney_ids, image):
+    """Wylot komina: najwyższy nieprzezroczysty piksel warstwy-komina, jako ułamek obrazka."""
+    out = []
+    for sid, tx, ty, dx, dy in layers:
+        if sid not in chimney_ids:
+            continue
+        spr = sprites[sid]
+        im = compose.cut(gfx, spr)
+        a = im.getchannel("A")
+        best = None
+        for y in range(im.height):
+            row = [x for x in range(im.width) if a.getpixel((x, y)) > 128]
+            if row:
+                best = (sum(row) / len(row), y)
+                break
+        if not best:
+            continue
+        # pozycja w obrazku 1x (jak compose.building), potem ułamki
+        top = min(min((sprites[s]["yoff"] + (a2 + b2) * 16 + compose.remap(d1, d2)[1]) for s, a2, b2, d1, d2 in layers if sprites.get(s)), 0)
+        H = n * 32 - top
+        ox = n * 32 + (tx - ty) * 32 + compose.remap(dx, dy)[0] + spr["xoff"] + best[0]
+        oy = (H - n * 32) + (tx + ty) * 16 + compose.remap(dx, dy)[1] + spr["yoff"] + best[1] + 2
+        out.append([round(ox / (n * 64), 3), round(oy / H, 3)])
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--opengfx", required=True)
+    ap.add_argument("--town-land", required=True)
+    args = ap.parse_args()
+    gfx = args.opengfx
+    sprites = Pnml(gfx).sprites
+    tiles, _ = houses.parse(args.town_land)
+    os.makedirs(OUT, exist_ok=True)
+    names = []
+    smoke = {}
+    for name, recipe in list(ZONES.items()) + list(BUILDINGS.items()):
+        n, layers, chim = resolve(recipe, tiles)
+        im = compose.building(gfx, sprites, n, layers)
+        if im is None:
+            print("  pomijam", name)
+            continue
+        im.save(os.path.join(OUT, name + ".png"), optimize=True)
+        names.append(name)
+        if chim:
+            smoke[name] = chimney_tops(gfx, sprites, n, layers, chim, im)
+        print("  %-11s %dx%d" % (name, im.width, im.height))
+    for kind, dirs in VEHICLES.items():
+        for d, sid in dirs.items():
+            im = compose.vehicle(gfx, sprites[sid], center_on_body=(kind == "ship"))
+            name = "veh_%s_%s" % (kind, d)
+            im.save(os.path.join(OUT, name + ".png"), optimize=True)
+            names.append(name)
+    meta = dict(META, smoke=smoke)
+    json.dump({"sprites": sorted(names)}, open(os.path.join(OUT, "manifest.json"), "w"))
+    json.dump(meta, open(os.path.join(OUT, "meta.json"), "w"), indent=1)
+    # licencja i autorzy OpenGFX
+    shutil.copy(os.path.join(gfx, "LICENSE"), os.path.join(OUT, "LICENSE-OpenGFX-GPLv2.txt"))
+    authors = os.path.join(gfx, "docs", "authoroverview.csv")
+    if os.path.exists(authors):
+        shutil.copy(authors, os.path.join(OUT, "OpenGFX-authors.csv"))
+    print("zapisano %d grafik do %s" % (len(names), OUT))
+
+
+if __name__ == "__main__":
+    main()

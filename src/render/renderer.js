@@ -58,6 +58,13 @@ export class Renderer {
     this.trains = new Trains(game, camera);
     this.ships = new Ships(game, camera);
     this.planes = new Planes(game, camera);
+    // dane zależne od stylu grafik (public/assets/classic/meta.json)
+    this.meta = atlas.meta || {};
+    this.styleOwn = atlas.styleOwn || {};
+    if (this.meta.runway) this.planes.runway = this.meta.runway;
+    if (this.meta.planeScale) this.planes.scale = this.meta.planeScale;
+    if (this.meta.trainSpacing) this.trains.spacing = this.meta.trainSpacing;
+    if (this.meta.trainCars) this.trains.maxCars = this.meta.trainCars;
     this.flat = new QuadBuffer(this.ctx, 8192, false); // siatka do płynnego obrotu
     this.rotAnim = null; // { dir, t, pivot }
     this.fadeIn = 1;
@@ -207,7 +214,9 @@ export class Renderer {
   }
 
   addEmitters(ob) {
-    const list = SMOKE[ob.name];
+    // kominy: ze stylu, a dla grafik domyślnych z config/effects.js
+    const own = this.meta.smoke && this.meta.smoke[ob.name];
+    const list = own || (this.styleOwn[ob.name] ? null : SMOKE[ob.name]);
     if (!list) return;
     const s = this.sprites[ob.name];
     for (const [fx, fy] of list) {

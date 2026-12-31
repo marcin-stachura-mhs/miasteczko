@@ -35,7 +35,10 @@ export class Traffic {
       this.city = c;
       this.refreshRoads();
     }
-    const wanted = this.roads.length < 2 ? 0 : Math.min(90, Math.floor(g.population() / 30), this.roads.length >> 1);
+    // kolej zabiera część ludzi z aut: każdy działający dworzec to mniej samochodów
+    const rail = g.rail ? Math.min(g.rail.active, 4) : 0;
+    const cars = Math.floor((g.population() / 30) * (1 - rail * 0.12));
+    const wanted = this.roads.length < 2 ? 0 : Math.min(90, cars, this.roads.length >> 1);
     while (this.cars.length < wanted) this.spawn();
     if (this.cars.length > wanted) this.cars.length = wanted;
     if (g.speed === 0) return;

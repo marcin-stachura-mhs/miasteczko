@@ -21,7 +21,7 @@ export const BUILDINGS = [
   { id: 11, key: 'port', size: 3, cost: 4000, upkeep: 20, use: 3, pollution: 30, boost: 'I', needsWater: true },
   { id: 12, key: 'airport', size: 4, cost: 8000, upkeep: 40, use: 4, pollution: 40, boost: 'C' },
   // dworzec: działa, gdy tory łączą go z innym dworcem (sim/rail.js)
-  { id: 13, key: 'station', size: 2, cost: 800, upkeep: 10, use: 1, station: true },
+  { id: 13, key: 'station', size: 1, cost: 500, upkeep: 6, use: 1, station: true },
 ];
 
 export const BUILDING_BY_KEY = {};

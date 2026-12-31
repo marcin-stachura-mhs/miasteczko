@@ -283,8 +283,8 @@
     },
     {
       "name": "station",
-      "size": 2,
-      "desc": "small cheerful railway station: brick station building with a clock on a little tower, a long platform with a canopy along the lower-left edge of the lot, benches and flower pots. No railway tracks and no train on the lot (the game draws them)"
+      "size": 1,
+      "desc": "small cheerful railway station building: brick walls, a little clock tower, a short platform with a canopy along the lower-left edge of the lot, a bench and flower pots. No railway tracks and no train on the lot (the game draws them)"
     }
   ]
 }

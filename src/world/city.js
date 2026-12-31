@@ -4,7 +4,7 @@ import { BUILDINGS } from '../config/buildings.js';
 // Warstwy zapisywane w pliku gry (wszystkie Uint8Array). Kolejność = format zapisu.
 export const SAVED_LAYERS = ['terrain', 'tree', 'net', 'zone', 'level', 'variant', 'bld', 'fire', 'rubble'];
 // Warstwy wyliczane przez symulację (nie zapisywane).
-const DERIVED_LAYERS = ['powered', 'access', 'pollution', 'crime', 'landValue', 'policeCov', 'fireCov'];
+const DERIVED_LAYERS = ['powered', 'access', 'pollution', 'crime', 'landValue', 'policeCov', 'fireCov', 'railCov'];
 
 /**
  * Stan mapy jako "struktura tablic" – szybkie i oszczędne na starym iPadzie.

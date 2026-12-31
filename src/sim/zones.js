@@ -3,6 +3,10 @@ import { ZONE_CAPACITY, ZONE_SPRITES, LEVEL_LAND_VALUE } from '../config/zones.j
 import { BUILDINGS } from '../config/buildings.js';
 import { clamp } from '../core/util.js';
 
+export const TRAFFIC_JAM_POP = 1500; // od tylu mieszkańców bez kolei robią się korki
+const RAIL_GROWTH = 1.6; // szybszy rozwój przy działającym dworcu
+const RAIL_VALUE_BONUS = 15; // o tyle niższy próg wartości terenu dla większych budynków
+
 // Spis: ilu mieszkańców i miejsc pracy ma miasto.
 export function census(c) {
   const s = { residents: 0, cJobs: 0, iJobs: 0, zones: 0, unpowered: 0, noAccess: 0, boosts: {} };
@@ -40,10 +44,16 @@ export function computeDemand(stats, taxRate, budgetOn) {
     cDem -= t;
     iDem -= t;
   }
-  // działająca kolej przyciąga mieszkańców i sklepy
+  // działająca kolej przyciąga mieszkańców, sklepy i fabryki (towary)
   const rail = Math.min(stats.railStations || 0, 4);
   r += rail * 0.05;
   cDem += rail * 0.04;
+  iDem += rail * 0.03;
+  // duże miasto bez kolei się korkuje: mało kto chce się wprowadzić
+  if (res > TRAFFIC_JAM_POP && !rail) {
+    r = Math.min(r, 0.1);
+    cDem = Math.min(cDem, 0.1);
+  }
   // duże miasto potrzebuje stadionu, portu i lotniska (jak w klasyku)
   if (res > 2500 && !stats.boosts.R) r = Math.min(r, 0.05);
   if (stats.iJobs > 900 && !stats.boosts.I) iDem = Math.min(iDem, 0.05);
@@ -74,9 +84,12 @@ export function growZones(c, demand, settings, rng) {
       }
       if (settings.problems && z === ZONE.R && c.pollution[i] > 140) continue;
       const nextLvl = lvl + 1;
-      if (c.landValue[i] < LEVEL_LAND_VALUE[nextLvl]) continue;
+      // dworzec w pobliżu: łatwiej o bloki (niższy próg wartości terenu) i szybszy rozwój
+      const rail = c.railCov[i];
+      if (c.landValue[i] < LEVEL_LAND_VALUE[nextLvl] - (rail ? RAIL_VALUE_BONUS : 0)) continue;
       // awans nie zależy tylko od popytu – ładna okolica rośnie, nawet gdy popyt jest mały
-      const p = lvl === 0 ? 0.22 * d + 0.03 : lvl === 1 ? 0.04 + 0.06 * d : 0.03 + 0.05 * d;
+      let p = lvl === 0 ? 0.22 * d + 0.03 : lvl === 1 ? 0.04 + 0.06 * d : 0.03 + 0.05 * d;
+      if (rail) p *= RAIL_GROWTH;
       if (rng.chance(p)) {
         setLevel(c, i, nextLvl, rng);
         grown.push(i);

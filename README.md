@@ -38,7 +38,7 @@ Na iPadzie: otwórz stronę w Safari → „Udostępnij” → „Dodaj do ekran
 - **↶**: cofnięcie ostatniej budowy (z refundacją pieniędzy).
 - **⟲ / ⟳**: płynny obrót widoku o 90°, żeby zajrzeć za wysokie budynki. Budynki znikają na czas obrotu, a kompas pokazuje północ (N) i południe (S).
 - **Mosty**: tylko proste, z brzegu na brzeg (do 12 pól). Linie prądu mogą iść nad wodą dowolnie.
-- **Kolej**: tory same nie dają dojazdu. Dwa dworce połączone torami uruchamiają pociąg (lokomotywa z obu stron, więc zawraca bez manewrów). Wokół działającego dworca (7 pól) strefy mają dojazd i wyższą wartość terenu, a kolej podnosi popyt na domy i sklepy. Droga może przeciąć tory tylko prosto w poprzek.
+- **Kolej**: tory same nie dają dojazdu. Dworzec zajmuje 1 pole i stoi tuż przy torach; dwa dworce połączone torami uruchamiają pociąg (lokomotywa z obu stron, więc zawraca bez manewrów). Wokół działającego dworca (7 pól) strefy mają dojazd, wyższą wartość terenu, rosną 1,6× szybciej i łatwiej o bloki (próg wartości niższy o 15). Kolej podnosi popyt, zmniejsza liczbę aut i spaliny z dróg. Miasto powyżej 1500 mieszkańców bez kolei się korkuje (popyt na domy i sklepy prawie znika). Droga może przeciąć tory tylko prosto w poprzek.
 - **Ruch**: auta jeżdżą tylko po drogach, statki płyną środkiem rzeki od brzegu do brzegu mapy (z portem są dwa), samoloty lądują na lotnisku i startują z niego, lecąc w 8 kierunkach.
 - **Domy → bloki**: poziom 2 wymaga wartości terenu 60 (★★), poziom 3 wymaga 115 (★★★). Wartość podnoszą parki, plac zabaw, szkoła, szpital i woda, a obniża ją dym z fabryk.
 
@@ -115,6 +115,25 @@ python3 tools/make_vehicle_templates.py          # art/templates/veh_*.png
 python3 tools/codex_gen.py --vehicles            # art/raw_vehicles/<pojazd>_<kierunek>.png
 python3 tools/process_vehicles.py                # -> public/assets/sprites/veh_*.png (środek pojazdu = środek obrazka)
 ```
+
+## Styl „Klasyczny” (OpenGFX)
+
+W menu przełącznik **Klasyczne** zamienia grafiki na pixel-art z [OpenGFX](https://github.com/OpenTTD/OpenGFX)
+(otwarty zestaw grafik OpenTTD): domy, bloki, biura, fabryki, elektrownię, lotnisko, dworzec, drzewa, trawę,
+samolot, prom i pociąg. Czego OpenGFX nie ma (policja, straż, szkoła, szpital, port, wiatraki, panele), zostaje w stylu domyślnym.
+Gra zapisuje się i uruchamia ponownie z nowym atlasem.
+
+Pliki w `public/assets/classic` są pochodną OpenGFX i są udostępniane na licencji **GPL v2**
+(`public/assets/classic/LICENSE-OpenGFX-GPLv2.txt`, autorzy: `OpenGFX-authors.csv`).
+Domy są składane z gruntu i budynku według danych OpenTTD (`src/table/town_land.h`, GPL v2), czytanych tylko przy budowaniu.
+
+```bash
+# źródła (poza repozytorium): OpenGFX 8.0 i town_land.h z OpenTTD
+python3 tools/opengfx/build_style.py --opengfx ~/src/OpenGFX-8.0 --town-land ~/src/town_land.h
+```
+
+Przepisy (który sprite OpenGFX, na którym polu, z jakim przesunięciem) są w `tools/opengfx/build_style.py`;
+`meta.json` niesie pas startowy, długość pociągu i położenie kominów dla tego stylu.
 
 ## Dźwięki
 

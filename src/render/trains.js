@@ -20,6 +20,8 @@ export class Trains {
     this.signature = '';
     this.onSound = null;
     this.crossingCooldown = 0;
+    this.spacing = SPACING; // styl grafik może mieć krótsze wagony
+    this.maxCars = CARS;
   }
 
   rebuild() {
@@ -52,8 +54,8 @@ export class Trains {
     for (const st of stations) for (const r of st.rails) stopAt[r] = true;
     const stops = [];
     for (let k = 0; k < path.length; k++) if (stopAt[path[k]] && (!stops.length || stops[stops.length - 1] < k - 1)) stops.push(k);
-    const cars = Math.max(2, Math.min(CARS, Math.floor((path.length - 1) / SPACING) + 1));
-    const len = (cars - 1) * SPACING;
+    const cars = Math.max(2, Math.min(this.maxCars, Math.floor((path.length - 1) / this.spacing) + 1));
+    const len = (cars - 1) * this.spacing;
     const t = { path, stops, cars, dir: 1, s: Math.min(len, path.length - 1), wait: 1 + n * 3, lastCell: -1 };
     if (n % 2) {
       t.dir = -1;
@@ -105,7 +107,7 @@ export class Trains {
     if (t.s >= last || t.s <= 0) {
       t.s = Math.max(0, Math.min(last, t.s));
       // koniec trasy: czołem staje się lokomotywa z drugiego końca
-      const len = (t.cars - 1) * SPACING;
+      const len = (t.cars - 1) * this.spacing;
       t.s = Math.max(0, Math.min(last, t.s - t.dir * len));
       t.dir = -t.dir;
       t.wait = STOP_TIME;
@@ -137,7 +139,7 @@ export class Trains {
     const items = [];
     for (const t of this.trains) {
       for (let k = 0; k < t.cars; k++) {
-        const p = this.at(t, t.s - t.dir * k * SPACING);
+        const p = this.at(t, t.s - t.dir * k * this.spacing);
         const kind = k === 0 || k === t.cars - 1 ? 'loco' : 'wagon';
         // lokomotywa na końcu patrzy do tyłu; kierunek trasy odwracamy wg kierunku jazdy
         const face = (k === t.cars - 1 ? -1 : 1) * t.dir;

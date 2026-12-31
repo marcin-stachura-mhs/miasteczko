@@ -29,7 +29,7 @@ function boot() {
 
   preventPageScroll();
 
-  buildAtlas()
+  buildAtlas(game.prefs.classic ? 'classic' : null)
     .then((atlas) => start(root, canvas, game, storage, atlas))
     .catch((e) => {
       document.getElementById('loading').innerHTML =
@@ -121,6 +121,11 @@ function start(root, canvas, game, storage, atlas) {
       game.prefs[key] = value;
       storage.savePrefs(game.prefs);
       if (key === 'sound') sfx.enabled = value;
+      // styl grafiki: zapis gry i ponowne uruchomienie z nowym atlasem
+      if (key === 'classic') {
+        autosave();
+        setTimeout(() => location.reload(), 50);
+      }
       if (key === 'music') music.setEnabled(value);
     },
     toast: (html) => hud.showToast(html),
