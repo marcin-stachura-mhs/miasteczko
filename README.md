@@ -128,9 +128,22 @@ Pliki w `public/assets/classic` są pochodną OpenGFX i są udostępniane na lic
 Domy są składane z gruntu i budynku według danych OpenTTD (`src/table/town_land.h`, GPL v2), czytanych tylko przy budowaniu.
 
 ```bash
-# źródła (poza repozytorium): OpenGFX 8.0 i town_land.h z OpenTTD
-python3 tools/opengfx/build_style.py --opengfx ~/src/OpenGFX-8.0 --town-land ~/src/town_land.h
+# źródła (poza repozytorium): OpenGFX 8.0, town_land.h z OpenTTD, opcjonalnie Real-ESRGAN (ncnn, macOS)
+python3 tools/opengfx/build_style.py --opengfx ~/src/OpenGFX-8.0 --town-land ~/src/town_land.h \
+    --esrgan ~/src/realesrgan-ncnn-vulkan-macos
 ```
+
+Grafiki OpenGFX mają połowę naszej rozdzielczości, więc są powiększane x2 (`tools/opengfx/upscale.py`) metodą
+dobraną do rodzaju grafiki (porównanie metod robiliśmy na kilkunastu budynkach):
+
+| Grafiki | Metoda | Dlaczego |
+|---|---|---|
+| lotnisko, elektrownia, pojazdy | Real-ESRGAN `realesrgan-x4plus-anime` (x4, potem x2) | gładko, „malowane”, najlepiej na dużych kształtach |
+| kamienice, biurowce, wieżowce | Real-ESRGAN `realesr-animevideov3` (x2) | wyraźniej, ale z detalami okien |
+| małe domy, przemysł, drzewa, park, dworzec | xBR z ffmpeg (`-vf xbr=2`) | model rozmywa małe detale w plamy |
+| trawa | podwojenie pikseli | bez szwów na styku pól |
+
+Krawędzie zostają miękkie (półprzezroczyste). Bez `--esrgan` zamiast Real-ESRGAN użyty jest xBR. Potrzebny jest ffmpeg.
 
 Przepisy (który sprite OpenGFX, na którym polu, z jakim przesunięciem) są w `tools/opengfx/build_style.py`;
 `meta.json` niesie pas startowy, długość pociągu i położenie kominów dla tego stylu.

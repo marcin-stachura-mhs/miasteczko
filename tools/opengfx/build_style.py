@@ -7,7 +7,11 @@
                        – jak złożyć dom z gruntu i budynku (przesunięcia)
 
 Użycie:
-  python3 tools/opengfx/build_style.py --opengfx ŚCIEŻKA/OpenGFX-8.0 --town-land ŚCIEŻKA/town_land.h
+  python3 tools/opengfx/build_style.py --opengfx ŚCIEŻKA/OpenGFX-8.0 --town-land ŚCIEŻKA/town_land.h \
+      [--esrgan ŚCIEŻKA/realesrgan-ncnn-vulkan-macos]   # katalog z programem i models (bez niego: xbr)
+
+Powiększanie x2 jest mieszane (upscale.py): duże budynki i pojazdy – Real-ESRGAN anime, kamienice i wieżowce –
+Real-ESRGAN animevideo, małe domy i drzewa – xBR, trawa – podwojone piksele (bez szwów między polami).
 
 Wynik: PNG o tych samych nazwach co grafiki gry (public/assets/sprites), skalowane x2 bez wygładzania,
 manifest.json (lista) i meta.json (pas startowy, pociąg, kominy). Czego tu nie ma, gra bierze ze stylu domyślnego.
@@ -24,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import compose  # noqa: E402
 import houses  # noqa: E402
 from pnml import Pnml  # noqa: E402
+from upscale import upscale2  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "public", "assets", "classic")
@@ -120,6 +125,17 @@ META = {
 }
 
 
+def method_for(name):
+    """Sposób powiększania grafiki (porównanie metod: README, sekcja Styl Klasyczny)."""
+    if name.startswith("grass_"):
+        return "nearest"
+    if name.startswith("veh_") or name in ("airport", "coal_plant"):
+        return "esr_anime"
+    if name[:4] in ("res3", "com2", "com3"):
+        return "esr_video"
+    return "xbr"  # małe domy, przemysł, drzewa, park, dworzec
+
+
 def house_layers(tiles, hid, variant):
     e = houses.finished(tiles, hid, variant)
     layers = []
@@ -171,7 +187,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--opengfx", required=True)
     ap.add_argument("--town-land", required=True)
+    ap.add_argument("--esrgan", default=None, help="katalog realesrgan-ncnn-vulkan (z podkatalogiem models)")
     args = ap.parse_args()
+    if not args.esrgan:
+        print("uwaga: bez --esrgan duże budynki i pojazdy będą powiększone filtrem xbr")
     gfx = args.opengfx
     sprites = Pnml(gfx).sprites
     tiles, _ = houses.parse(args.town_land)
@@ -180,19 +199,21 @@ def main():
     smoke = {}
     for name, recipe in list(ZONES.items()) + list(BUILDINGS.items()):
         n, layers, chim = resolve(recipe, tiles)
-        im = compose.building(gfx, sprites, n, layers)
+        im = compose.building(gfx, sprites, n, layers, scale=1)
         if im is None:
             print("  pomijam", name)
             continue
+        im = upscale2(im, method_for(name), args.esrgan, soft_edges=True)
         im.save(os.path.join(OUT, name + ".png"), optimize=True)
         names.append(name)
         if chim:
             smoke[name] = chimney_tops(gfx, sprites, n, layers, chim, im)
-        print("  %-11s %dx%d" % (name, im.width, im.height))
+        print("  %-11s %dx%d  %s" % (name, im.width, im.height, method_for(name)))
     for kind, dirs in VEHICLES.items():
         for d, sid in dirs.items():
-            im = compose.vehicle(gfx, sprites[sid], center_on_body=(kind == "ship"))
             name = "veh_%s_%s" % (kind, d)
+            im = compose.vehicle(gfx, sprites[sid], scale=1, center_on_body=(kind == "ship"))
+            im = upscale2(im, method_for(name), args.esrgan, soft_edges=True)
             im.save(os.path.join(OUT, name + ".png"), optimize=True)
             names.append(name)
     meta = dict(META, smoke=smoke)
