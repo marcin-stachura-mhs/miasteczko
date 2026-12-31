@@ -21,7 +21,7 @@ npm install
 npm run dev      # serwer z podglądem na żywo: http://localhost:5173 (adres w sieci lokalnej wypisuje się w konsoli – otwórz go na iPadzie)
 npm run build    # gotowa gra w dist/ (statyczne pliki – wystarczy wrzucić na GitHub Pages / dowolny hosting)
 npm run preview  # build produkcyjny + serwer :4173 – test trybu offline i aktualizacji (także na iPadzie w sieci lokalnej)
-npm test         # testy logiki (symulacja, edytor, zapis)
+npm test         # testy logiki (symulacja, edytor, zapis) i ruchu pojazdów
 ```
 
 ## Offline i aktualizacje (PWA)
@@ -46,8 +46,8 @@ Na iPadzie: otwórz stronę w Safari → „Udostępnij” → „Dodaj do ekran
 - **↶**: cofnięcie ostatniej budowy (z refundacją pieniędzy).
 - **⟲ / ⟳**: płynny obrót widoku o 90°, żeby zajrzeć za wysokie budynki. Budynki znikają na czas obrotu, a kompas pokazuje północ (N) i południe (S).
 - **Mosty**: tylko proste, z brzegu na brzeg (do 12 pól). Linie prądu mogą iść nad wodą dowolnie.
-- **Kolej**: tory same nie dają dojazdu. Dworzec zajmuje 1 pole i stoi tuż przy torach; dwa dworce połączone torami uruchamiają pociąg (lokomotywa z obu stron, więc zawraca bez manewrów). Wokół działającego dworca (7 pól) strefy mają dojazd, wyższą wartość terenu, rosną 1,6× szybciej i łatwiej o bloki (próg wartości niższy o 15). Kolej podnosi popyt, zmniejsza liczbę aut i spaliny z dróg. Miasto powyżej 1500 mieszkańców bez kolei się korkuje (popyt na domy i sklepy prawie znika). Droga może przeciąć tory tylko prosto w poprzek.
-- **Ruch**: auta jeżdżą tylko po drogach, statki płyną środkiem rzeki od brzegu do brzegu mapy (z portem są dwa), samoloty lądują na lotnisku i startują z niego, lecąc w 8 kierunkach.
+- **Kolej**: tory same nie dają dojazdu. Dworzec zajmuje 1 pole i stoi tuż przy torach; dwa dworce połączone torami uruchamiają pociąg (lokomotywa z obu stron, więc zawraca bez manewrów), a od czterech dworców jeżdżą dwa. Pociąg rusza dopiero, gdy ma wolny tor do następnego dworca; gdy droga jest zajęta, czeka albo zawraca, więc pociągi nigdy się nie zderzają. Wokół działającego dworca (7 pól) strefy mają dojazd, wyższą wartość terenu, rosną 1,6× szybciej i łatwiej o bloki (próg wartości niższy o 15). Kolej podnosi popyt, zmniejsza liczbę aut i spaliny z dróg. Miasto powyżej 1500 mieszkańców bez kolei się korkuje (popyt na domy i sklepy prawie znika). Droga może przeciąć tory tylko prosto w poprzek.
+- **Ruch**: auta trzymają odstęp, ustępują sobie na skrzyżowaniach, zawracają na końcu drogi i czekają przed przejazdem kolejowym, gdy zbliża się pociąg. Zakręty ułożone w schodki wygładzają się w ukośną drogę, tory albo brzeg rzeki. Statki płyną środkiem rzeki od brzegu do brzegu mapy (z portem są dwa), samoloty lądują na lotnisku i startują z niego, lecąc w 8 kierunkach.
 - **Domy → bloki**: poziom 2 wymaga wartości terenu 60 (★★), poziom 3 wymaga 115 (★★★). Wartość podnoszą parki, plac zabaw, szkoła, szpital i woda, a obniża ją dym z fabryk.
 
 ## Tryb dla dzieci
@@ -111,27 +111,32 @@ npm run sprites                                  # art/raw → public/assets/spr
 
 Brakujące PNG gra zastępuje automatycznie proceduralnymi budynkami zapasowymi.
 
-### Pojazdy
+### Pojazdy, rogatki i dworzec
 
-Samolot i statek mają 5 kierunków bazowych (N, NE, E, SE, S), lokomotywa 2, wagon 1; resztę daje odbicie lustrzane.
-Szablony (`tools/make_vehicle_templates.py`) to bryły pomocnicze rzutowane tak samo jak plansza, ze strzałką od dziobu.
-Codex najpierw rysuje kierunek bazowy, a pozostałe dostają go jako wzór, żeby to był ten sam pojazd.
-Do czasu wygenerowania PNG gra rysuje pojazdy z tych samych brył (`src/render/vehicleArt.js`).
+Samolot, statek, parowóz, wagony, auta, rogatki i dworzec stylu Bajkowego to małe modele 3D opisane w kodzie
+(`tools/render_toys.mjs`, bez zależności). Skrypt rzutuje je dokładnie tak jak planszę, więc każdy kierunek to ten sam
+pojazd, z tym samym światłem i obrysem. Kierunki bazowe to N, NE, E, SE, S (wagony i rogatki mniej); resztę daje odbicie.
 
 ```bash
-python3 tools/make_vehicle_templates.py          # art/templates/veh_*.png
-python3 tools/codex_gen.py --vehicles            # art/raw_vehicles/<pojazd>_<kierunek>.png
-python3 tools/process_vehicles.py                # -> public/assets/sprites/veh_*.png (środek pojazdu = środek obrazka)
+node tools/render_toys.mjs              # wszystkie modele -> public/assets/sprites
+node tools/render_toys.mjs plane car0   # tylko wybrane (początki nazw)
 ```
+
+Kształt zakrętów (łuk albo odcinek 45°) opisuje `src/render/roadShape.js`; korzystają z niego i kafle, i ruch pojazdów
+w obu stylach, dzięki czemu nic nie jedzie obok drogi. Gdy brakuje PNG, gra rysuje proste bryły z `src/render/vehicleArt.js`.
+Starsza droga przez Codexa (`tools/make_vehicle_templates.py`, `tools/codex_gen.py --vehicles`, `tools/process_vehicles.py`)
+nadal działa, ale nadpisuje te same pliki `veh_*.png`.
+
+Pas startowy jest zmierzony na grafice lotniska (`RUNWAY` w `src/render/planes.js`) – po zmianie `airport.png` trzeba go zmierzyć ponownie.
 
 ## Styl „Klasyczny” (OpenGFX)
 
 W menu, w sekcji **Styl grafiki**, są dwa przyciski z podglądem: **Bajkowy** (domyślny) i **Klasyczny**.
 Klasyczny zamienia grafiki na pixel-art z [OpenGFX](https://github.com/OpenTTD/OpenGFX)
 (otwarty zestaw grafik OpenTTD): domy, bloki, biura, fabryki, elektrownię, lotnisko, dworzec, drzewa, trawę,
-wodę z trawiastymi skarpami rzecznymi (zamiast piasku), drogi miejskie z chodnikami, tory, przejazdy z rogatkami,
-mosty (wąska jezdnia na betonowym pomoście), samolot, prom i pociąg. Czego OpenGFX nie ma (policja, straż, szkoła, szpital, port, wiatraki, panele), zostaje w stylu domyślnym.
-Gra zapisuje się i uruchamia ponownie z nowym atlasem.
+wodę z trawiastymi skarpami rzecznymi (zamiast piasku), drogi miejskie z chodnikami, tory, przejazdy ze światłami,
+mosty (wąska jezdnia na betonowym pomoście), samolot, prom, pociąg, autobusy i ciężarówki. Czego OpenGFX nie ma (policja, straż, szkoła, szpital, port, wiatraki, panele), zostaje w stylu domyślnym.
+Gra zapisuje się i uruchamia ponownie z nowym atlasem. Miasto, trasy i zasady ruchu są w obu stylach te same – zmienia się tylko wygląd.
 
 Pliki w `public/assets/classic` są pochodną OpenGFX i są udostępniane na licencji **GPL v2**
 (`public/assets/classic/LICENSE-OpenGFX-GPLv2.txt`, autorzy: `OpenGFX-authors.csv`).
@@ -140,7 +145,7 @@ Domy są składane z gruntu i budynku według danych OpenTTD (`src/table/town_la
 ```bash
 # źródła (poza repozytorium): OpenGFX 8.0, town_land.h z OpenTTD, opcjonalnie Real-ESRGAN (ncnn, macOS)
 python3 tools/opengfx/build_style.py --opengfx ~/src/OpenGFX-8.0 --town-land ~/src/town_land.h \
-    --esrgan ~/src/realesrgan-ncnn-vulkan-macos
+    --esrgan ~/src/realesrgan-ncnn-vulkan-macos   # dodaj np. --only shore_,veh_, żeby przebudować tylko część
 ```
 
 Grafiki OpenGFX mają połowę naszej rozdzielczości, więc są powiększane x2 (`tools/opengfx/upscale.py`) metodą
@@ -156,7 +161,7 @@ dobraną do rodzaju grafiki (porównanie metod robiliśmy na kilkunastu budynkac
 Krawędzie zostają miękkie (półprzezroczyste). Bez `--esrgan` zamiast Real-ESRGAN użyty jest xBR. Potrzebny jest ffmpeg.
 
 Przepisy (który sprite OpenGFX, na którym polu, z jakim przesunięciem) są w `tools/opengfx/build_style.py`;
-`meta.json` niesie pas startowy, długość pociągu i położenie kominów dla tego stylu.
+`meta.json` niesie pas startowy, długość pociągu, położenie kominów i kolor tła dla tego stylu.
 
 ## Dźwięki
 

@@ -1,12 +1,22 @@
 {
  "runway": {
-  "off": 3.5,
-  "from": 0.15,
-  "to": 3.85
+  "a": [
+   0.15,
+   3.5
+  ],
+  "b": [
+   3.85,
+   3.5
+  ]
  },
  "trainSpacing": 0.5,
  "trainCars": 6,
  "planeScale": 1.0,
+ "clear": [
+  0.176,
+  0.311,
+  0.088
+ ],
  "smoke": {
   "ind3_a": [
    [

@@ -1,11 +1,12 @@
-import { isTurn, isDiagonalRoad } from './roadShape.js';
-import { TILE_W, TILE_H, NET, TERRAIN } from '../config/constants.js';
+import { TILE_W, TILE_H, NET, TERRAIN, DIRS } from '../config/constants.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { zoneSprite } from '../config/zones.js';
 import { createGL, uploadTexture, QuadBuffer, packColor, WHITE } from './gl.js';
 import { hash2 } from '../core/rng.js';
 import { Traffic } from './traffic.js';
 import { SMOKE } from '../config/effects.js';
+import { isTurn, isDiagonalRoad, isDiagonalRail } from './roadShape.js';
+import { drawVehicle } from './vehicles.js';
 import { Trains } from './trains.js';
 import { Ships } from './ships.js';
 import { Planes } from './planes.js';
@@ -21,14 +22,18 @@ const BAD_COLOR = packColor(1, 0.25, 0.2, 0.55);
 const GHOST_OK = packColor(1, 1, 1, 0.75);
 const GHOST_BAD = packColor(1, 0.5, 0.5, 0.6);
 const CURSOR_COLOR = packColor(1, 1, 1, 0.35);
+// maska wodnych krawędzi (N=1, E=2, S=4, W=8) -> narożnik lądu 0=NE, 1=SE, 2=SW, 3=NW
+const DIAGONAL_SHORE = { 12: 0, 9: 1, 3: 2, 6: 3 };
 const ROTATE_TIME = 0.5; // s
 const FADE_IN_TIME = 0.3;
 const MAX_PUFFS = 160;
 
 /**
- * Rysuje miasto w 3 warstwach:
- *  ground  – statyczna siatka: teren, drogi, strefy (przebudowa tylko po zmianie mapy/obrotu)
- *  dynamic – auta (pod budynkami, żeby budynki je zasłaniały)
+ * Rysuje miasto w warstwach:
+ *  terrain – statyczna siatka: teren, woda, strefy (przebudowa tylko po zmianie mapy/obrotu)
+ *  boats   – statki (nad wodą, pod mostami)
+ *  ground  – statyczna: drogi, tory, mosty, linie energetyczne
+ *  cars    – auta, pociągi i rogatki od tyłu do przodu (pod budynkami, żeby budynki je zasłaniały)
  *  objects – statyczna: budynki i drzewa posortowane od tyłu do przodu
  *  overlay – co klatkę: ogień, ikony braku prądu, podgląd narzędzia, iskierki
  */
@@ -42,7 +47,9 @@ export class Renderer {
     this.ctx = createGL(canvas);
     this.gl = this.ctx.gl;
     this.texture = uploadTexture(this.gl, atlas.canvas);
-    this.ground = new QuadBuffer(this.ctx, 8192, false);
+    this.terrain = new QuadBuffer(this.ctx, 8192, false);
+    this.boats = new QuadBuffer(this.ctx, 64, true);
+    this.ground = new QuadBuffer(this.ctx, 4096, false);
     this.objects = new QuadBuffer(this.ctx, 4096, false);
     this.cars = new QuadBuffer(this.ctx, 256, true);
     this.overlay = new QuadBuffer(this.ctx, 1024, true);
@@ -63,6 +70,11 @@ export class Renderer {
     this.meta = atlas.meta || {};
     this.styleOwn = atlas.styleOwn || {};
     this.traffic.styleCurves = !this.styleOwn['road_3'];
+    this.trains.chords = !!this.styleOwn['rail_3'];
+    if (!this.styleOwn['veh_wagon_se'] && this.sprites['veh_wagonb_se']) this.trains.wagons = ['wagon', 'wagonb'];
+    // parowóz dymi; własna lokomotywa stylu (np. spalinowa) nie
+    if (!this.styleOwn['veh_loco_se']) this.trains.onSmoke = (rx, ry) => this.trainSmoke(rx, ry);
+    this.shoreDiagonals = !this.styleOwn['shore_e0'] || !!this.styleOwn['shore_d0'];
     if (this.meta.runway) this.planes.runway = this.meta.runway;
     if (this.meta.planeScale) this.planes.scale = this.meta.planeScale;
     if (this.meta.trainSpacing) this.trains.spacing = this.meta.trainSpacing;
@@ -73,7 +85,8 @@ export class Renderer {
     this.emitters = []; // kominy: { x, y, t }
     this.puffs = [];
     this.names = [];
-    this.clear = [0.42, 0.72, 0.33];
+    this.crossings = []; // { i, rx, ry, along } – przejazdy kolejowe (rogatki)
+    this.clear = this.meta.clear || [0.42, 0.72, 0.33];
   }
 
   resize(cssW, cssH, pixelRatio) {
@@ -102,22 +115,33 @@ export class Renderer {
     const c = this.game.city;
     const cam = this.camera;
     const S = this.sprites;
+    const land = this.terrain;
     const g = this.ground;
+    land.reset();
     g.reset();
+    this.crossings = [];
     const objs = [];
     const [rw, rh] = cam.rotDims();
     const oldEmitters = this.emitters;
     this.emitters = [];
 
     // najpierw cały teren (kafle mają zakładkę poza romb), dopiero potem drogi i tory –
-    // inaczej zakładka trawy z następnego pola przykrywa końcówki dróg poprzedniego
-    for (let ry = 0; ry < rh; ry++) {
-      for (let rx = 0; rx < rw; rx++) {
-        const [x, y] = cam.fromRot(rx, ry);
-        this.terrainNames(x, y, c.idx(x, y), this.names);
-        for (const name of this.names) tile(g, S[name], (rx - ry) * HW - HW, (rx + ry) * HH);
+    // inaczej zakładka trawy z następnego pola przykrywa końcówki dróg poprzedniego;
+    // z tego samego powodu kolejno: woda, brzegi, ląd (zakładka wody nie zostawia niebieskich kresek na piasku i trawie)
+    for (let pass = 0; pass < 3; pass++) {
+      for (let ry = 0; ry < rh; ry++) {
+        for (let rx = 0; rx < rw; rx++) {
+          const [x, y] = cam.fromRot(rx, ry);
+          const i = c.idx(x, y);
+          if ((c.terrain[i] === TERRAIN.WATER) !== (pass < 2)) continue;
+          this.terrainNames(x, y, i, this.names);
+          const from = pass === 1 ? 1 : 0;
+          const to = pass === 0 ? 1 : this.names.length;
+          for (let k = from; k < to; k++) tile(land, S[this.names[k]], (rx - ry) * HW - HW, (rx + ry) * HH);
+        }
       }
     }
+    land.upload();
 
     for (let ry = 0; ry < rh; ry++) {
       for (let rx = 0; rx < rw; rx++) {
@@ -144,6 +168,9 @@ export class Renderer {
           const r = S['bridge_rails_' + bridgeAxis];
           g.sprite(r, sx, sy - r.oy, r.w, r.h);
         }
+
+        // przejazd w poprzek torów (płytka xing_<maska>) dostaje rogatki
+        if (this.names[0] === 'xing_10' || this.names[0] === 'xing_5') this.crossings.push({ i, rx, ry, along: this.names[0] === 'xing_10' ? 'a' : 'b' });
 
         // obiekty (sortowane później)
         if (c.bld[i]) {
@@ -199,18 +226,51 @@ export class Renderer {
       const m8 = c.waterMask8(x, y);
       const edges = this.rotMask(m8 & 15);
       const diag = this.rotMask(m8 >> 4);
-      for (let k = 0; k < 4; k++) if (!(edges & (1 << k))) out.push('shore_e' + k);
+      // dwie sąsiednie krawędzie przy lądzie: brzeg po przekątnej kafla (bez "ząbków" na skosach rzeki)
+      const cut = this.shoreCut(x, y);
+      if (cut !== undefined) out.push('shore_d' + cut);
+      for (let k = 0; k < 4; k++) if (cut === undefined && !(edges & (1 << k))) out.push('shore_e' + k);
       for (let k = 0; k < 4; k++) {
+        if (k === cut) continue;
         const e1 = edges & (1 << k);
         const e2 = edges & (1 << ((k + 1) % 4));
         if (!e1 && !e2) out.push('shore_i' + k);
-        else if (e1 && e2 && !(diag & (1 << k))) out.push('shore_o' + k);
+        else if (e1 && e2 && !(diag & (1 << k))) out.push((this.touchesCut(x, y, k) ? 'shore_c' : 'shore_o') + k);
       }
     } else if (c.rubble[i]) out.push('rubble');
     else if (c.zone[i] && c.anchor[i] < 0) out.push((c.level[i] ? 'lot_' : 'zone_') + c.zone[i]);
     else if (c.anchor[i] >= 0 && !GREEN_LOTS[BUILDINGS[c.bld[c.anchor[i]]].key]) out.push('lot_2');
     else out.push('grass_' + (hash2(x, y) % 3));
     return out;
+  }
+
+  // narożnik (0=NE, 1=SE, 2=SW, 3=NW w obróconym widoku) pola wody ściętego brzegiem po przekątnej albo undefined
+  shoreCut(x, y) {
+    if (!this.shoreDiagonals) return undefined;
+    const cut = this.landCorner(x, y);
+    if (cut === undefined) return undefined;
+    // wąski uskok rzeki: skosy z obu stron prawie zamknęłyby wodę – zostają zwykłe, zaokrąglone brzegi
+    for (const d of [cut + 2, cut + 3]) {
+      const w = DIRS[(d + 4 - this.camera.rot) % 4];
+      if (this.landCorner(x + w.dx, y + w.dy) === (cut + 2) % 4) return undefined;
+    }
+    return cut;
+  }
+
+  // narożnik pola wody, przy którym obie krawędzie to ląd (a dwie pozostałe to woda)
+  landCorner(x, y) {
+    const c = this.game.city;
+    if (!c.inBounds(x, y) || c.terrain[c.idx(x, y)] !== TERRAIN.WATER) return undefined;
+    return DIAGONAL_SHORE[this.rotMask(c.waterMask8(x, y) & 15)];
+  }
+
+  // czy przy cypelku k spotykają się dwa skośne brzegi tej samej linii
+  touchesCut(x, y, k) {
+    const side = (d) => {
+      const w = DIRS[(d + 4 - this.camera.rot) % 4];
+      return this.shoreCut(x + w.dx, y + w.dy) === k;
+    };
+    return side(k) && side((k + 1) % 4);
   }
 
   netNames(x, y, i, out) {
@@ -225,7 +285,11 @@ export class Renderer {
     // ukośna droga ze schodków zakrętów (tylko grafiki rysowane kodem – styl z własnymi drogami ma swoje zakręty)
     if (road >= 0 && !this.styleOwn['road_3'] && isTurn(road) && isDiagonalRoad(c, x, y)) out.push('road_d' + road);
     else if (road >= 0) out.push('road_' + road);
-    if (c.net[i] & NET.RAIL) out.push('rail_' + this.rotMask(c.netMask(x, y, NET.RAIL)));
+    if (c.net[i] & NET.RAIL) {
+      const rail = this.rotMask(c.netMask(x, y, NET.RAIL));
+      // styl z własnymi torami rysuje każdy zakręt jako odcinek 45°
+      out.push((!this.styleOwn['rail_3'] && isTurn(rail) && isDiagonalRail(c, x, y) ? 'rail_d' : 'rail_') + rail);
+    }
     return out;
   }
 
@@ -387,19 +451,24 @@ export class Renderer {
     gl.useProgram(P.sprite.prog);
     gl.uniform4fv(P.sprite.view, view);
     gl.uniform1f(P.sprite.alpha, 1);
+    this.terrain.draw();
+    // statki między wodą a mostami
+    this.ships.update(dt);
+    this.boats.reset();
+    this.ships.draw(this.boats, this.sprites, this.time);
+    this.boats.upload();
+    this.boats.draw();
     this.ground.draw();
 
     // po obrocie budynki i auta pojawiają się płynnie
     if (this.fadeIn < 1) this.fadeIn = Math.min(1, this.fadeIn + dt / FADE_IN_TIME + 0.001);
     gl.uniform1f(P.sprite.alpha, this.fadeIn);
-    this.traffic.update(dt);
     this.trains.update(dt);
-    this.ships.update(dt);
+    this.traffic.closed = this.trains.closed;
+    this.traffic.update(dt);
     this.planes.update(dt);
     this.cars.reset();
-    this.ships.draw(this.cars, this.sprites);
-    this.traffic.draw(this.cars, this.sprites);
-    this.trains.draw(this.cars, this.sprites);
+    this.drawVehicles(this.cars);
     this.cars.upload();
     this.cars.draw();
     this.objects.draw();
@@ -407,6 +476,44 @@ export class Renderer {
     this.overlay.upload();
     this.overlay.draw();
     gl.uniform1f(P.sprite.alpha, 1);
+  }
+
+  // auta, wagony i rogatki w jednej kolejności od tyłu do przodu
+  drawVehicles(buf) {
+    const S = this.sprites;
+    const list = [];
+    for (const x of this.crossings) {
+      const g = this.trains.gates[x.i] || 0;
+      const lit = g > 0.9 && this.time % 0.8 < 0.4;
+      // styl może mieć własną płytkę zamkniętego przejazdu (xingon_<maska>), inaczej podnoszone szlabany
+      const own = S['xingon_' + (x.along === 'a' ? 10 : 5)];
+      if (own) {
+        if (g > 0.4) tile(buf, own, (x.rx - x.ry) * HW - HW, (x.rx + x.ry) * HH);
+        continue;
+      }
+      if (this.styleOwn['xing_10']) continue;
+      const kind = 'gate' + (g < 0.25 ? 0 : g < 0.75 ? 1 : lit ? 3 : 2);
+      // po prawej stronie jezdni przed torami, z obu stron
+      for (const side of [-1, 1]) {
+        const u = side * 0.36;
+        const v = side * -0.42;
+        const rx = x.rx + 0.5 + (x.along === 'a' ? u : -v);
+        const ry = x.ry + 0.5 + (x.along === 'a' ? v : u);
+        const drx = x.along === 'a' ? 0 : -side;
+        const dry = x.along === 'a' ? side : 0;
+        list.push({ key: rx + ry + (side > 0 ? 0.3 : -0.3), kind, rx, ry, drx, dry });
+      }
+    }
+    this.traffic.collect(list);
+    this.trains.collect(list);
+    list.sort((a, b) => a.key - b.key);
+    for (const v of list) drawVehicle(buf, S, v.kind, v.drx, v.dry, v.rx, v.ry, 0);
+  }
+
+  // kłąb pary z komina parowozu
+  trainSmoke(rx, ry) {
+    if (this.puffs.length >= MAX_PUFFS) return;
+    this.puffs.push({ x: (rx - ry) * HW, y: (rx + ry) * HH - 21, t: 0, life: 1.3 + Math.random() * 0.5, dx: 4 + Math.random() * 4 });
   }
 
   // dym z kominów: kłęby rosną, unoszą się, znoszone przez wiatr i bledną

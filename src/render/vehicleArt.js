@@ -32,9 +32,18 @@ export const VEHICLES = {
       [-0.32, 0.06, -0.13, 0.13, 0.12, 0.3, '#f6f6f2'],
     ],
   },
-  loco: { dirs: ['se', 'ne'], boxes: [[-0.42, 0.42, -0.14, 0.14, 0.03, 0.36, '#e0412f']], nose: '#ffd23f' },
-  wagon: { dirs: ['se'], boxes: [[-0.42, 0.42, -0.14, 0.14, 0.03, 0.33, '#3f9e4d']] },
+  loco: { dirs: ['se', 'n', 'ne', 'e', 's'], boxes: [[-0.42, 0.42, -0.14, 0.14, 0.03, 0.36, '#e0412f']], nose: '#ffd23f' },
+  wagon: { dirs: ['se', 'e', 's'], boxes: [[-0.42, 0.42, -0.14, 0.14, 0.03, 0.33, '#3f9e4d']] },
 };
+['#e53935', '#1e88e5', '#fdd835', '#43a047', '#ffffff', '#8e24aa'].forEach((color, k) => {
+  VEHICLES['car' + k] = {
+    dirs: ['se', 'n', 'ne', 'e', 's'],
+    boxes: [
+      [-0.18, 0.18, -0.09, 0.09, 0.02, 0.11, color],
+      [-0.12, 0.07, -0.075, 0.075, 0.11, 0.17, '#9fd3f2'],
+    ],
+  };
+});
 
 function shade(hex, k) {
   const v = parseInt(hex.slice(1), 16);

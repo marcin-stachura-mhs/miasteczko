@@ -100,7 +100,7 @@ def process_iso(spec, path, templates):
     if not bbox:
         return None
     # symetrycznie wokół środka rombu; obiekt może lekko wystawać poza romb (np. korona drzewa)
-    limit = dw / 2 * (1.6 if not spec.get("plate", True) else 1.15)
+    limit = dw / 2 * (1.9 if not spec.get("plate", True) else 1.15)
     half = min(limit, max(dw / 2, cx - bbox[0], bbox[2] - cx))
     crop = im.crop((round(cx - half), bbox[1], round(cx + half), by))
     k = spec["size"] * TILE / dw

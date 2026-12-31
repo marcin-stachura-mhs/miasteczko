@@ -1,17 +1,18 @@
-import { NET, DIRS, TILE_W, TILE_H } from '../config/constants.js';
-import { isDiagonalRoad } from './roadShape.js';
-import { CAR_COLORS, CAR_ANCHOR } from './painters.js';
-import { ART_SCALE } from '../config/constants.js';
+import { NET, DIRS } from '../config/constants.js';
+import { stepDir, cellPath, isDiagonalRoad } from './roadShape.js';
 
-const HW = TILE_W / 2;
-const HH = TILE_H / 2;
+export const CAR_KINDS = 6; // veh_car0..veh_car5
 const SPEED = 1.4; // pola na sekundę
-// kąt jazdy co 45° (modulo 180°): 0 wzdłuż a, 1 przekątna a+b, 2 wzdłuż b, 3 przekątna a−b
-const CAR_SUFFIX = ['_a', '_d1', '_b', '_d2'];
+const LANE = 0.16; // odsunięcie prawego pasa od osi drogi
+const LANE_DIAGONAL = 0.11; // ukośna droga jest węższa
+const GAP = 0.46; // odstęp między autami jadącymi za sobą (pola)
+export const STOP = 0.28; // miejsce zatrzymania przed następnym polem (t w połowie drogi = granica pól)
+const PATIENCE = 3; // s – po tylu auto rusza mimo zatoru, żeby miasto nigdy się nie zakleszczyło
 
 /**
  * Ozdobny ruch uliczny: auta jeżdżą losowo po drogach. Liczba aut rośnie z liczbą mieszkańców.
- * Nie wpływa na symulację – to czysto wizualna "żywość" miasta.
+ * Nie wpływa na symulację – to czysto wizualna "żywość" miasta. Auta trzymają odstęp, ustępują sobie
+ * na skrzyżowaniach i czekają przed zamkniętym przejazdem kolejowym.
  */
 export class Traffic {
   constructor(game, camera) {
@@ -22,6 +23,7 @@ export class Traffic {
     this.roadsVersion = -1;
     // ukośne drogi ze schodków są tylko w grafikach rysowanych kodem; renderer wyłącza to dla stylu z własnymi drogami
     this.styleCurves = true;
+    this.closed = {}; // zamknięte przejazdy (Trains.closed)
   }
 
   refreshRoads() {
@@ -32,7 +34,7 @@ export class Traffic {
     this.cars = this.cars.filter((car) => c.net[car.to] & NET.ROAD && c.net[car.from] & NET.ROAD);
     for (const car of this.cars) {
       if (!(c.net[car.prev] & NET.ROAD)) car.prev = car.from;
-      if (!(c.net[car.next] & NET.ROAD)) car.next = this.choose(car.to, car.from);
+      if (!(c.net[car.next] & NET.ROAD) || car.next === car.to) car.next = this.choose(car.to, car.from);
     }
   }
 
@@ -41,6 +43,7 @@ export class Traffic {
     const c = g.city;
     if (!c) return;
     if (c.netVersion !== this.roadsVersion || this.city !== c) {
+      if (this.city !== c) this.cars = [];
       this.city = c;
       this.refreshRoads();
     }
@@ -51,23 +54,104 @@ export class Traffic {
     while (this.cars.length < wanted) this.spawn();
     if (this.cars.length > wanted) this.cars.length = wanted;
     if (g.speed === 0) return;
-    const step = dt * SPEED * (g.speed === 2 ? 1.8 : 1);
+    const scaled = dt * (g.speed === 2 ? 1.8 : 1);
+    this.segments = this.bySegment();
+    for (const car of this.cars) this.drive(car, scaled);
+  }
+
+  // auta pogrupowane według odcinka "z pola -> na pole" (żeby szybko znaleźć auto z przodu)
+  bySegment() {
+    const map = new Map();
     for (const car of this.cars) {
-      car.t += step;
-      while (car.t >= 1) {
-        car.t -= 1;
-        this.advance(car);
+      const key = this.segment(car.from, car.to);
+      const list = map.get(key);
+      if (list) list.push(car);
+      else map.set(key, [car]);
+    }
+    return map;
+  }
+
+  segment(a, b) {
+    return a * 16384 + b;
+  }
+
+  drive(car, dt) {
+    let t = car.t + dt * SPEED;
+    let held = false; // stoi przez zamknięty przejazd (także w kolejce za innym autem)
+    let blocked = false;
+    // auto z przodu: na tym samym odcinku albo na początku następnego
+    const patient = car.wait < PATIENCE;
+    const follow = (o, ahead) => {
+      if (o === car || ahead <= 0 || ahead - (t - car.t) >= GAP) return;
+      if (!patient && !o.held) return;
+      t = Math.min(t, Math.max(car.t, car.t + ahead - GAP));
+      blocked = true;
+      if (o.held) held = true;
+    };
+    for (const o of this.segments.get(this.segment(car.from, car.to)) || []) follow(o, o.t - car.t);
+    for (const o of this.segments.get(this.segment(car.to, car.next)) || []) follow(o, 1 - car.t + o.t);
+    // wjazd na następne pole: przejazd kolejowy albo zajęte skrzyżowanie
+    if (car.t <= STOP && t > STOP) {
+      if (this.closed[car.to]) held = true;
+      if (held || (patient && this.busy(car))) {
+        t = STOP;
+        blocked = true;
       }
+    }
+    car.held = held;
+    car.wait = blocked && t - car.t < dt * 0.2 ? car.wait + dt : t > STOP && car.t <= STOP ? 0 : car.wait;
+    if (!blocked) car.wait = 0;
+    car.t = t;
+    while (car.t >= 1) {
+      car.t -= 1;
+      this.advance(car);
     }
   }
 
-  spawn() {
+  // czy na polu car.to stoi auto, z którym byśmy się zderzyli (skrzyżowania) albo które nie zjechało z torów
+  busy(car) {
     const c = this.game.city;
-    const i = this.roads[Math.floor(Math.random() * this.roads.length)];
-    const to = this.choose(i, -1);
-    const car = { prev: i, from: i, to, next: this.choose(to, i), t: Math.random(), color: Math.floor(Math.random() * CAR_COLORS.length) };
-    this.cars.push(car);
-    return c;
+    const at = car.to;
+    const crossing = (c.net[at] & NET.RAIL) !== 0;
+    const x = at % c.w;
+    const junction = arms(c.netMask(x, (at - x) / c.w, NET.ROAD)) >= 3;
+    if (!crossing && !junction) return false;
+    const e = stepDir(c.w, car.from, at);
+    const q = stepDir(c.w, at, car.next);
+    for (const o of this.cars) {
+      if (o === car) continue;
+      let oe;
+      let oq;
+      if (o.to === at && o.t > STOP) {
+        oe = stepDir(c.w, o.from, at);
+        oq = stepDir(c.w, at, o.next);
+      } else if (o.from === at && o.t < 0.72) {
+        oe = stepDir(c.w, o.prev, at);
+        oq = stepDir(c.w, at, o.to);
+      } else continue;
+      const same = oe[0] === e[0] && oe[1] === e[1];
+      if (crossing) {
+        if (same) return true;
+        continue;
+      }
+      // jadące za sobą pilnują odstępu; naprzeciwko prosto też się miną
+      if (same) continue;
+      const opposite = oe[0] === -e[0] && oe[1] === -e[1];
+      const straight = oe[0] === oq[0] && oe[1] === oq[1] && e[0] === q[0] && e[1] === q[1];
+      if (!(opposite && straight)) return true;
+    }
+    return false;
+  }
+
+  spawn() {
+    let from = 0;
+    // wolny odcinek (kilka prób), żeby auta nie pojawiały się jedno na drugim
+    for (let k = 0; k < 8; k++) {
+      from = this.roads[Math.floor(Math.random() * this.roads.length)];
+      if (!this.cars.some((o) => o.from === from || o.to === from)) break;
+    }
+    const to = this.choose(from, -1);
+    this.cars.push({ prev: from, from, to, next: this.choose(to, from), t: Math.random() * STOP, kind: Math.floor(Math.random() * CAR_KINDS), wait: 0, held: false });
   }
 
   // następne pole: losowa droga obok, bez zawracania; w ślepej uliczce zawrót, samotne pole – postój
@@ -97,79 +181,64 @@ export class Traffic {
     car.next = this.choose(car.to, car.from);
   }
 
-  // kierunek a->b w polach (0 gdy to samo pole)
-  step(a, b) {
-    const w = this.game.city.w;
-    const ax = a % w;
-    const bx = b % w;
-    return [bx - ax, (b - bx) / w - (a - ax) / w];
-  }
-
-  /**
-   * Pozycja auta: w każdym polu jedzie krzywą Béziera od połowy krawędzi wjazdu, przez środek,
-   * do połowy krawędzi wyjazdu – na zakrętach łukiem (jak narysowana droga), na prostych prosto.
-   * Zwraca [x, y, tx, ty] – punkt na prawym pasie i kierunek jazdy.
-   */
+  /** Pozycja auta w świecie: [x, y, tx, ty] – punkt na prawym pasie i kierunek jazdy. */
   carPos(car) {
-    const w = this.game.city.w;
-    let tile, din, dout, u;
-    const mid = this.step(car.from, car.to);
-    if (car.t < 0.5) {
-      tile = car.from;
-      dout = mid;
-      din = this.step(car.prev, car.from);
-      if (!din[0] && !din[1]) din = dout;
-      u = car.t + 0.5;
-    } else {
-      tile = car.to;
-      din = mid;
-      dout = this.step(car.to, car.next);
-      if (!dout[0] && !dout[1]) dout = din;
-      u = car.t - 0.5;
+    const c = this.game.city;
+    const w = c.w;
+    const mid = stepDir(w, car.from, car.to);
+    const first = car.t < 0.5;
+    const tile = first ? car.from : car.to;
+    const u = first ? car.t + 0.5 : car.t - 0.5;
+    let din = first ? stepDir(w, car.prev, car.from) : mid;
+    let dout = first ? mid : stepDir(w, car.to, car.next);
+    if (!din[0] && !din[1]) din = dout;
+    if (!dout[0] && !dout[1]) dout = din;
+    const x = tile % w;
+    const y = (tile - x) / w;
+    if (!din[0] && !din[1]) return [x + 0.5, y + 0.5, 1, 0];
+    if (din[0] === -dout[0] && din[1] === -dout[1]) {
+      const p = uTurn(din, u);
+      return [x + 0.5 + p[0], y + 0.5 + p[1], p[2], p[3]];
     }
-    const tileX = tile % w;
-    const tileY = (tile - tileX) / w;
-    const cx = tileX + 0.5;
-    const cy = tileY + 0.5;
-    const v = 1 - u;
-    let x, y, tx, ty;
     const turning = din[0] !== dout[0] || din[1] !== dout[1];
-    if (turning && din[0] + dout[0] !== 0 && this.styleCurves && isDiagonalRoad(this.game.city, tileX, tileY)) {
-      // ukośny odcinek drogi: prosto od połowy krawędzi wjazdu do połowy krawędzi wyjazdu
-      x = cx + 0.5 * (u * dout[0] - v * din[0]);
-      y = cy + 0.5 * (u * dout[1] - v * din[1]);
-      tx = din[0] + dout[0];
-      ty = din[1] + dout[1];
-    } else {
-      // B(u) = v²·(C − din/2) + 2uv·C + u²·(C + dout/2)
-      x = cx + 0.5 * (u * u * dout[0] - v * v * din[0]);
-      y = cy + 0.5 * (u * u * dout[1] - v * v * din[1]);
-      tx = v * din[0] + u * dout[0];
-      ty = v * din[1] + u * dout[1];
-    }
-    if (Math.abs(tx) + Math.abs(ty) < 1e-3) {
-      tx = dout[0];
-      ty = dout[1];
-    }
-    const len = Math.sqrt(tx * tx + ty * ty) || 1;
-    tx /= len;
-    ty /= len;
-    // prawy pas: przesunięcie prostopadłe do kierunku jazdy
-    return [x - ty * 0.16, y + tx * 0.16, tx, ty];
+    const straight = turning && this.styleCurves && isDiagonalRoad(c, x, y);
+    const p = cellPath(din, dout, u, straight);
+    const lane = straight ? LANE_DIAGONAL : LANE;
+    return [x + 0.5 + p[0] - p[3] * lane, y + 0.5 + p[1] + p[2] * lane, p[2], p[3]];
   }
 
-  draw(buf, S) {
+  /** Dokłada auta do listy rysowania (renderer sortuje pojazdy od tyłu do przodu). */
+  collect(out) {
     const cam = this.camera;
     for (const car of this.cars) {
       const [wx, wy, tx, ty] = this.carPos(car);
-      const [rx, ry] = cam.toRotF(wx, wy);
-      const sx = (rx - ry) * HW;
-      const sy = (rx + ry) * HH;
-      // kierunek jazdy w obróconym widoku -> jedna z 4 grafik (osie a, b i dwie przekątne); co 45°, skokowo
-      const r1 = cam.toRotF(wx + tx, wy + ty);
-      const oct = ((Math.round(Math.atan2(r1[1] - ry, r1[0] - rx) / (Math.PI / 4)) % 4) + 4) % 4;
-      const s = S['car_' + car.color + CAR_SUFFIX[oct]] || S['car_' + car.color + (oct === 2 ? '_b' : '_a')];
-      buf.sprite(s, sx - CAR_ANCHOR[0] / ART_SCALE, sy - CAR_ANCHOR[1] / ART_SCALE, s.w, s.h);
+      const a = cam.toRotF(wx, wy);
+      const b = cam.toRotF(wx + tx, wy + ty);
+      out.push({ key: a[0] + a[1], kind: 'car' + car.kind, rx: a[0], ry: a[1], drx: b[0] - a[0], dry: b[1] - a[1] });
     }
   }
+}
+
+function arms(m) {
+  return (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1);
+}
+
+// zawracanie na końcu drogi: dojazd prawym pasem, półkole wokół środka placyku, powrót
+function uTurn(d, u) {
+  const r = [-d[1], d[0]]; // prawa strona względem kierunku wjazdu
+  const at = (a, s) => [d[0] * a + r[0] * s, d[1] * a + r[1] * s];
+  let p;
+  let t;
+  if (u < 1 / 3) {
+    p = at(-0.5 + u * 1.5, LANE);
+    t = d;
+  } else if (u > 2 / 3) {
+    p = at(-(u - 2 / 3) * 1.5, -LANE);
+    t = [-d[0], -d[1]];
+  } else {
+    const a = (u * 3 - 1) * Math.PI;
+    p = at(Math.sin(a) * LANE, Math.cos(a) * LANE);
+    t = at(Math.cos(a), -Math.sin(a));
+  }
+  return [p[0], p[1], t[0], t[1]];
 }

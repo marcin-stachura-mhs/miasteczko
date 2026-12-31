@@ -223,6 +223,54 @@ function paintShoreOuter(k) {
   return { canvas, oy: 0 };
 }
 
+// Brzeg po przekątnej: kafel z lądem na dwóch sąsiednich krawędziach (narożnik k) w połowie zarasta trawą,
+// więc schodki rzeki układają się w prostą linię zamiast "ząbków".
+// tip = sąsiedni kafel wody, którego linia dotyka tylko wierzchołkiem k (ciągłość piasku między kolejnymi skosami).
+function paintShoreDiagonal(k, tip) {
+  const { canvas, ctx } = makeCanvas(TW, TH);
+  const [ca, cb] = CORNERS[k];
+  const ua = ca ? -1 : 1;
+  const ub = cb ? -1 : 1;
+  const from = tip ? -0.5 : 0;
+  // t = położenie wzdłuż linii brzegu, d = odległość w głąb wody
+  const at = (t, d) => {
+    const e = d * Math.SQRT1_2;
+    return tip ? [ca + ua * (e - t), cb + ub * (e + t)] : [ca + ua * (1 - t + e), cb + ub * (t + e)];
+  };
+  // okres 1 i najwęziej na styku kafli – pasuje do shoreDepth na prostych brzegach
+  const depth = (t) => 0.165 - 0.034 * Math.cos(t * Math.PI * 2);
+  const N = 30;
+  const curve = (fn) => {
+    const pts = [];
+    for (let i = 0; i <= N; i++) pts.push(at(from + i / N, fn(from + i / N)));
+    return pts;
+  };
+  const back = [at(from + 1.1, -1), at(from - 0.1, -1)];
+  ctx.save();
+  clipDiamond(ctx);
+  ctx.globalAlpha = 0.55;
+  pathAB(ctx, curve((t) => depth(t) + 0.11).concat(back));
+  ctx.fillStyle = SHALLOW;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  pathAB(ctx, curve(depth).concat(back));
+  ctx.fillStyle = SAND;
+  ctx.fill();
+  pathAB(ctx, curve((t) => depth(t) + 0.015));
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  if (!tip) {
+    pathAB(ctx, curve(() => 0).concat(back));
+    ctx.fillStyle = GRASS;
+    ctx.fill();
+    ctx.clip();
+    speckle(ctx, 41 + k * 5, ['#82cf63', '#68b350', '#8fd46e', '#5fa847'], 30, 3);
+  }
+  ctx.restore();
+  return { canvas, oy: 0 };
+}
+
 // ramiona drogi/torów od środka kafla do krawędzi
 function arms(mask) {
   const list = [];
@@ -326,6 +374,22 @@ function paintRoad(mask) {
     ctx.setLineDash([]);
     return { canvas, oy: 0 };
   }
+  if (mask === 1 || mask === 2 || mask === 4 || mask === 8) {
+    // koniec drogi: okrągły placyk, na którym auta zawracają
+    const e = arms(mask)[0];
+    const seg = (w) => (e[2] === 'b' ? [[0.5 - w, e[1]], [0.5 + w, e[1]], [0.5 + w, 0.5], [0.5 - w, 0.5]] : [[e[0], 0.5 - w], [e[0], 0.5 + w], [0.5, 0.5 + w], [0.5, 0.5 - w]]);
+    const disc = (r) => {
+      const pts = [];
+      for (let j = 0; j < 32; j++) pts.push([0.5 + r * Math.cos((j * Math.PI) / 16), 0.5 + r * Math.sin((j * Math.PI) / 16)]);
+      return pts;
+    };
+    for (const [w, r, color] of [[0.36, 0.42, '#cfcabd'], [0.29, 0.35, '#5d6270']]) {
+      poly(ctx, 1, 0, seg(w), color);
+      poly(ctx, 1, 0, disc(r), color);
+    }
+    poly(ctx, 1, 0, disc(0.07), '#7fcf64');
+    return { canvas, oy: 0 };
+  }
   band(ctx, mask, 0.36, '#cfcabd');
   // skrzyżowania na 3 i 4 drogi: zaokrąglone narożniki chodnika i jezdni
   const fillets = ROAD_TURNS.filter((t) => (mask & t[0]) === t[0] && (mask & ~t[0]));
@@ -415,33 +479,107 @@ function line(ctx, p0, p1, z) {
   ctx.stroke();
 }
 
-function paintRail(mask, bridge) {
-  const { canvas, ctx } = makeCanvas(TW, TH);
-  band(ctx, mask, 0.24, bridge ? '#9c8468' : '#a89a86');
-  const m = mask === 0 ? 5 : mask;
-  ctx.strokeStyle = '#6b4a2e';
+const BALLAST = '#a89a86';
+const SLEEPER = '#6b4a2e';
+const STEEL = '#dfe5ec';
+const GAUGE = 0.105; // szyny po obu stronach osi toru
+const SLEEPER_W = 0.185;
+
+// Tor jako krzywa: at(u, off) = punkt w miejscu u (0..1) odsunięty o off od osi.
+const straightTrack = (axis, from, to) => (u, off) => (axis === 'b' ? [0.5 + off, from + (to - from) * u] : [from + (to - from) * u, 0.5 + off]);
+function curveTrack(k, diagonal) {
+  const [u1, u2] = cornerAxes(k);
+  return (u, off) => {
+    const r = 0.5 + off;
+    const c = diagonal ? 1 - u : Math.cos((u * Math.PI) / 2);
+    const n = diagonal ? u : Math.sin((u * Math.PI) / 2);
+    return [k[0] + r * (c * u1[0] + n * u2[0]), k[1] + r * (c * u1[1] + n * u2[1])];
+  };
+}
+
+function trackBed(ctx, at) {
+  const pts = [];
+  for (let j = 0; j <= 16; j++) pts.push(at(j / 16, 0.24));
+  for (let j = 16; j >= 0; j--) pts.push(at(j / 16, -0.24));
+  poly(ctx, 1, 0, pts, BALLAST);
+}
+
+function trackSleepers(ctx, at, n) {
+  ctx.strokeStyle = SLEEPER;
   ctx.lineWidth = 3;
-  const sleepers = 5;
-  for (const [ea, eb, axis] of arms(m)) {
-    for (let k = 0; k < sleepers; k++) {
-      const t = 0.08 + (k / sleepers) * 0.42;
-      if (axis === 'b') {
-        const b = eb === 0 ? 0.5 - t : 0.5 + t;
-        line(ctx, [0.32, b], [0.68, b]);
-      } else {
-        const a = ea === 0 ? 0.5 - t : 0.5 + t;
-        line(ctx, [a, 0.32], [a, 0.68]);
+  for (let j = 0; j < n; j++) line(ctx, at((j + 0.5) / n, -SLEEPER_W), at((j + 0.5) / n, SLEEPER_W));
+}
+
+function trackRails(ctx, at) {
+  for (const [color, width] of [['#7d8794', 3], [STEEL, 1.6]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    for (const off of [-GAUGE, GAUGE]) {
+      ctx.beginPath();
+      for (let j = 0; j <= 16; j++) {
+        const q = at(j / 16, off);
+        const p = pt(1, 0, q[0], q[1]);
+        if (j) ctx.lineTo(p[0], p[1]);
+        else ctx.moveTo(p[0], p[1]);
       }
+      ctx.stroke();
     }
   }
-  ctx.strokeStyle = '#d6dde6';
-  ctx.lineWidth = 1.8;
-  for (const [ea, eb, axis] of arms(m)) {
-    for (const off of [0.41, 0.59]) {
-      if (axis === 'b') line(ctx, [off, eb], [off, 0.5]);
-      else line(ctx, [ea, off], [0.5, off]);
+}
+
+function paintRail(mask, diagonal) {
+  const { canvas, ctx } = makeCanvas(TW, TH);
+  const turn = ROAD_TURNS.filter((t) => t[0] === mask)[0];
+  const list = []; // [tor, liczba podkładów]
+  if (turn) list.push([curveTrack(turn[1], diagonal), diagonal ? 6 : 7]);
+  else {
+    const stub = { 1: ['b', 0, 0.9], 4: ['b', 1, 0.1], 2: ['a', 1, 0.1], 8: ['a', 0, 0.9] }[mask];
+    if (stub) list.push([straightTrack(stub[0], stub[1], stub[2]), 7]);
+    else {
+      if (mask === 0 || mask & 5) list.push([straightTrack('b', mask && !(mask & 1) ? 0.5 : 0, mask && !(mask & 4) ? 0.5 : 1), (mask & 5) === 5 || !mask ? 8 : 4]);
+      if (mask & 10) list.push([straightTrack('a', mask & 8 ? 0 : 0.5, mask & 2 ? 1 : 0.5), (mask & 10) === 10 ? 8 : 4]);
+      // rozjazdy: łuki między ramionami
+      for (const t of ROAD_TURNS) if ((mask & t[0]) === t[0]) list.push([curveTrack(t[1], false), 0]);
     }
   }
+  for (const [at] of list) trackBed(ctx, at);
+  for (const [at, n] of list) trackSleepers(ctx, at, n);
+  for (const [at] of list) trackRails(ctx, at);
+  if (list.length === 1 && (mask === 1 || mask === 2 || mask === 4 || mask === 8)) {
+    // kozioł oporowy na końcu toru
+    const at = list[0][0];
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#3c4054';
+    line(ctx, at(1, -0.2), at(1, 0.2));
+    ctx.lineWidth = 3.4;
+    ctx.strokeStyle = '#ea3b33';
+    line(ctx, at(1, -0.18), at(1, 0.18));
+    ctx.strokeStyle = '#ffffff';
+    line(ctx, at(1, -0.06), at(1, 0.06));
+  }
+  return { canvas, oy: 0 };
+}
+
+// przejazd kolejowy: maska drogi (10 = droga wzdłuż a, tory wzdłuż b; 5 = odwrotnie)
+function paintCrossing(roadMask) {
+  const { canvas, ctx } = makeCanvas(TW, TH);
+  const road = straightTrack(roadMask === 10 ? 'a' : 'b', 0, 1);
+  const rail = straightTrack(roadMask === 10 ? 'b' : 'a', 0, 1);
+  const quad = (at, u0, u1, o0, o1, color) => poly(ctx, 1, 0, [at(u0, o0), at(u1, o0), at(u1, o1), at(u0, o1)], color);
+  trackBed(ctx, rail);
+  trackSleepers(ctx, rail, 8);
+  quad(road, 0, 1, -0.36, 0.36, '#cfcabd');
+  quad(road, 0, 1, -0.29, 0.29, '#5d6270');
+  // drewniany pomost między szynami i obok nich
+  quad(road, 0.28, 0.72, -0.33, 0.33, '#b98a56');
+  ctx.strokeStyle = '#946a3d';
+  ctx.lineWidth = 1;
+  for (let j = 0; j <= 7; j++) line(ctx, road(0.28 + (0.44 * j) / 7, -0.33), road(0.28 + (0.44 * j) / 7, 0.33));
+  trackRails(ctx, rail);
+  // linie zatrzymania na prawym pasie z obu stron
+  const right = roadMask === 10 ? 1 : -1;
+  quad(road, 0.13, 0.18, 0.03 * right, 0.27 * right, '#ffffff');
+  quad(road, 0.82, 0.87, -0.03 * right, -0.27 * right, '#ffffff');
   return { canvas, oy: 0 };
 }
 
@@ -675,67 +813,6 @@ function paintSparkle() {
   return { canvas, oy: 0 };
 }
 
-// Auto: płótno 48x40, środek podstawy auta w punkcie (24, 26) – traffic.js rysuje względem tego punktu.
-export const CAR_ANCHOR = [24, 26];
-
-// kierunki aut w obróconym widoku: wzdłuż osi a, osi b i dwóch przekątnych (ukośne drogi)
-export const CAR_DIRS = { a: [1, 0], b: [0, 1], d1: [1, 1], d2: [1, -1] };
-
-// Auto jako bryła obrócona w płaszczyźnie kafla (kierunek dir w lokalnych współrzędnych a, b).
-// Rysujemy tylko ściany zwrócone do widza (normalna w stronę +a+b), potem dach i kabinę.
-function paintCar(color, dirKey) {
-  const { canvas, ctx } = makeCanvas(48, 40);
-  const d = CAR_DIRS[dirKey];
-  const len = Math.sqrt(d[0] * d[0] + d[1] * d[1]);
-  const f = [d[0] / len, d[1] / len];
-  const sd = [-f[1], f[0]];
-  const tr = (a, b, z) => [CAR_ANCHOR[0] + (a - b) * 64, CAR_ANCHOR[1] + (a + b - 1) * 32 - z];
-  const face = (pts, col) => {
-    ctx.beginPath();
-    pts.forEach((p, k) => {
-      const q = tr(p[0], p[1], p[2]);
-      if (k === 0) ctx.moveTo(q[0], q[1]);
-      else ctx.lineTo(q[0], q[1]);
-    });
-    ctx.closePath();
-    ctx.fillStyle = col;
-    ctx.fill();
-  };
-  // narożniki prostopadłościanu: długość L wzdłuż f, szerokość W wzdłuż sd, środek (0.5, 0.5) + przesunięcie
-  const corners = (L, W, off) => {
-    const c = [0.5 + off[0], 0.5 + off[1]];
-    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [
-      c[0] + (i * L * f[0] + j * W * sd[0]) / 2,
-      c[1] + (i * L * f[1] + j * W * sd[1]) / 2,
-    ]);
-  };
-  const box = (L, W, z0, z1, top, colB, colA, off) => {
-    const q = corners(L, W, off || [0, 0]);
-    for (let k = 0; k < 4; k++) {
-      const p0 = q[k];
-      const p1 = q[(k + 1) % 4];
-      // normalna ściany na zewnątrz: od środka do środka krawędzi
-      const mx = (p0[0] + p1[0]) / 2 - 0.5 - (off ? off[0] : 0);
-      const my = (p0[1] + p1[1]) / 2 - 0.5 - (off ? off[1] : 0);
-      if (mx + my <= 1e-6) continue;
-      // światło od strony +a: ściany zwrócone w stronę +a jaśniejsze niż te w stronę +b
-      face([[p0[0], p0[1], z0], [p1[0], p1[1], z0], [p1[0], p1[1], z1], [p0[0], p0[1], z1]], mx >= my ? colA : colB);
-    }
-    face(q.map((p) => [p[0], p[1], z1]), top);
-  };
-  const L = 0.3;
-  const W = 0.16;
-  const h = 7;
-  // cień
-  ctx.globalAlpha = 0.25;
-  face(corners(L + 0.03, W + 0.03, [0.025, 0.025]).map((p) => [p[0], p[1], 0]), '#000');
-  ctx.globalAlpha = 1;
-  box(L, W, 0, h, color, shade(color, -0.3), shade(color, -0.12));
-  // kabina z szybami
-  box(L * 0.44, W - 0.04, h, h + 5, shade(color, 0.15), '#9fd3f2', '#bfe6ff');
-  return { canvas, oy: 0 };
-}
-
 function paintPuff() {
   const { canvas, ctx } = makeCanvas(48, 48);
   const g = ctx.createRadialGradient(24, 24, 2, 24, 24, 23);
@@ -946,7 +1023,6 @@ function paintTreeFallback(name) {
 
 // ---------- lista wszystkich sprite'ów proceduralnych ----------
 
-export const CAR_COLORS = ['#e53935', '#1e88e5', '#fdd835', '#43a047', '#ffffff', '#8e24aa'];
 
 export function proceduralSprites() {
   const list = [];
@@ -957,16 +1033,21 @@ export function proceduralSprites() {
     add('shore_e' + k, () => paintShoreEdge(k));
     add('shore_i' + k, () => paintShoreInner(k));
     add('shore_o' + k, () => paintShoreOuter(k));
+    add('shore_d' + k, () => paintShoreDiagonal(k, false));
+    add('shore_c' + k, () => paintShoreDiagonal(k, true));
   }
   add('bridge_deck_b', () => paintBridgeDeck(true));
   add('bridge_deck_a', () => paintBridgeDeck(false));
   add('bridge_rails_b', () => paintBridgeRails(true));
   add('bridge_rails_a', () => paintBridgeRails(false));
   add('puff', paintPuff);
+  add('xing_10', () => paintCrossing(10));
+  add('xing_5', () => paintCrossing(5));
   for (let m = 0; m < 16; m++) {
     add('road_' + m, () => paintRoad(m));
-    if (m === 3 || m === 6 || m === 12 || m === 9) add('road_d' + m, () => paintRoadDiagonal(m));
+    if (ROAD_TURNS.some((t) => t[0] === m)) add('road_d' + m, () => paintRoadDiagonal(m));
     add('rail_' + m, () => paintRail(m, false));
+    if (ROAD_TURNS.some((t) => t[0] === m)) add('rail_d' + m, () => paintRail(m, true));
     add('wire_' + m, () => paintWire(m));
   }
   for (let z = 1; z <= 3; z++) {
@@ -982,9 +1063,6 @@ export function proceduralSprites() {
   add('sparkle', paintSparkle);
   add('tornado', paintTornado);
   for (let n = 1; n <= 4; n++) add('plate_' + n, () => paintPlate(n, '#cfcabd'));
-  CAR_COLORS.forEach((col, k) => {
-    for (const dir of Object.keys(CAR_DIRS)) add('car_' + k + '_' + dir, () => paintCar(col, dir));
-  });
   for (const name of BUILDING_SPRITE_NAMES) add(name, () => paintBuildingFallback(name));
   for (const name of TREE_SPRITE_NAMES) add(name, () => paintTreeFallback(name));
   for (const v of vehicleSprites(makeCanvas)) list.push(v);

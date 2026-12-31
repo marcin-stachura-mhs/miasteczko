@@ -32,8 +32,9 @@ function boot() {
   buildAtlas(game.prefs.classic ? 'classic' : null)
     .then((atlas) => start(root, canvas, game, storage, atlas))
     .catch((e) => {
-      document.getElementById('loading').innerHTML =
-        '<div style="color:#fff;font:bold 20px sans-serif;padding:20px;text-align:center">Ups! ' + (e && e.message) + '</div>';
+      // po starcie ekranu ładowania już nie ma – wtedy błąd pokazuje panel z index.html
+      const loading = document.getElementById('loading');
+      if (loading) loading.innerHTML = '<div style="color:#fff;font:bold 20px sans-serif;padding:20px;text-align:center">Ups! ' + (e && e.message) + '</div>';
       throw e;
     });
 }

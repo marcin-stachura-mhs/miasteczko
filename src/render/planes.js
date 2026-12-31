@@ -2,19 +2,21 @@ import { BUILDING_BY_KEY } from '../config/buildings.js';
 import { packColor } from './gl.js';
 import { drawVehicle, onScreen } from './vehicles.js';
 
-// Pas startowy na grafice lotniska (działka 4x4, układ obróconego widoku, grafika nieodbita):
-// biegnie wzdłuż osi rx na wysokości ry = OFF, od FROM do TO. Pomierzone na art/raw_iso/airport.png.
-export const RUNWAY = { off: 3.3, from: 0.45, to: 3.55 };
+// Pas startowy na grafice lotniska (działka 4x4, układ obróconego widoku, grafika nieodbita): oś pasa od
+// punktu a do b, [rx, ry]. Pomierzone na public/assets/sprites/airport.png – po zmianie grafiki zmierzyć ponownie.
+// Styl grafik może podać własny pas w meta.json.
+export const RUNWAY = { a: [0.21, 0.98], b: [3.53, 0.59] };
 
 const CRUISE = 3.2; // pola na sekundę w powietrzu
 const ALT = 95; // wysokość przelotowa (jednostki świata)
 const APPROACH = 16; // długość podejścia do lądowania (pola)
 const SHADOW = packColor(0, 0, 0, 0.22);
-const PLANE_SCALE = 0.85;
+const PLANE_SCALE = 1;
+const TURN_TIME = 0.3; // s na każde 45° przy zawracaniu na pasie
 
 /**
  * Samoloty lądują na lotnisku i z niego startują. Lot odbywa się w 8 kierunkach (osie i przekątne).
- * Cykl: podejście wzdłuż pasa ze zniżaniem -> dobieg -> postój i zawrócenie -> rozbieg i start
+ * Cykl: podejście wzdłuż pasa ze zniżaniem -> dobieg -> postój -> zawrócenie na pasie -> rozbieg i start
  * -> wznoszenie -> skręt o 45° -> odlot za mapę -> przerwa.
  * Liczone w układzie obróconego widoku, bo tak leży pas na grafice; po obrocie widoku lot zaczyna się od nowa.
  */
@@ -45,9 +47,9 @@ export class Planes {
       const ax = Math.min.apply(null, corners.map((p) => p[0]));
       const ay = Math.min.apply(null, corners.map((p) => p[1]));
       // budynki są odbijane lustrzanie przy nieparzystym obrocie: pas przechodzi wtedy na oś ry
-      const R = this.runway;
-      if (cam.rot % 2 === 0) out.push({ a: [ax + R.from, ay + R.off], b: [ax + R.to, ay + R.off] });
-      else out.push({ a: [ax + R.off, ay + R.from], b: [ax + R.off, ay + R.to] });
+      const { a, b } = this.runway;
+      if (cam.rot % 2 === 0) out.push({ a: [ax + a[0], ay + a[1]], b: [ax + b[0], ay + b[1]] });
+      else out.push({ a: [ax + a[1], ay + a[0]], b: [ax + b[1], ay + b[0]] });
     }
     return out;
   }
@@ -105,8 +107,21 @@ export class Planes {
       case 'wait':
         p.t -= dt;
         if (p.t <= 0) {
-          // zawracamy i startujemy w przeciwną stronę
-          p.dir = [-p.dir[0], -p.dir[1]];
+          // obrót w miejscu co 45° i start w przeciwną stronę
+          p.phase = 'turn';
+          p.t = TURN_TIME;
+          p.back = [-p.dir[0], -p.dir[1]];
+          p.steps = 0;
+        }
+        break;
+      case 'turn':
+        p.t -= dt;
+        if (p.t > 0) break;
+        p.t = TURN_TIME;
+        p.steps++;
+        if (p.steps < 4) p.dir = turn45(p.dir, 1);
+        else {
+          p.dir = p.back;
           p.phase = 'takeoff';
           p.speed = 0.3;
           p.run = 0;
@@ -121,8 +136,7 @@ export class Planes {
         if (p.alt >= ALT * 0.7 && !p.turned) {
           // skręt o 45° w losową stronę -> lot po przekątnej
           p.turned = true;
-          const s = Math.random() < 0.5 ? 1 : -1;
-          p.dir = norm([p.dir[0] - s * p.dir[1], p.dir[1] + s * p.dir[0]]);
+          p.dir = turn45(p.dir, Math.random() < 0.5 ? 1 : -1);
         }
         if (p.turned && this.outside(p.pos)) {
           p.phase = 'gap';
@@ -141,8 +155,8 @@ export class Planes {
     const to = fwd ? rw.b : rw.a;
     const dir = norm(sub(to, from));
     p.dir = dir;
-    p.touch = add(from, mul(dir, 0.15));
-    p.stop = add(to, mul(dir, -0.25));
+    p.touch = add(from, mul(dir, 0.3));
+    p.stop = add(to, mul(dir, -0.7));
     p.pos = add(from, mul(dir, -APPROACH));
     p.alt = ALT;
     p.turned = false;
@@ -179,6 +193,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const mul = (a, k) => [a[0] * k, a[1] * k];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const turn45 = (d, s) => norm([d[0] - s * d[1], d[1] + s * d[0]]);
 const norm = (a) => {
   const l = Math.hypot(a[0], a[1]) || 1;
   return [a[0] / l, a[1] / l];

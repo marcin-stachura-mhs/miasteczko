@@ -25,8 +25,8 @@ export function octant(drx, dry) {
 /** Rysuje pojazd: środek sprite'a w punkcie (rx, ry) obróconego widoku, `lift` = wysokość nad ziemią (j. świata). */
 export function drawVehicle(buf, S, kind, drx, dry, rx, ry, lift, color, scale) {
   let o = octant(drx, dry);
-  // wagon jest symetryczny: jeden sprite na oś (ne = odbite se)
-  if (kind === 'wagon' && o[0] === 'ne') o = ['se', !o[1]];
+  // wagony są symetryczne przód–tył: wystarczą se, e, s (ne = odbite se, n = s)
+  if (kind === 'wagon' || kind === 'wagonb') o = o[0] === 'ne' ? ['se', !o[1]] : o[0] === 'n' ? ['s', false] : o;
   const s = S['veh_' + kind + '_' + o[0]];
   if (!s) return;
   const k = scale || 1;
@@ -43,10 +43,4 @@ export function onScreen(camera, rx, ry) {
   const sy = (rx + ry) * HH;
   const v = camera.screenToView(sx, sy);
   return v[0] > -40 && v[1] > -40 && v[0] < camera.viewW + 40 && v[1] < camera.viewH + 40;
-}
-
-/** Środek pola świata w obróconym widoku. */
-export function cellRot(camera, c, i) {
-  const x = i % c.w;
-  return camera.toRotF(x + 0.5, (i - x) / c.w + 0.5);
 }

@@ -1,8 +1,12 @@
-import { TERRAIN, DIRS } from '../config/constants.js';
+import { TERRAIN, DIRS, TILE_W, TILE_H } from '../config/constants.js';
+import { packColor } from './gl.js';
 import { BUILDING_BY_KEY } from '../config/buildings.js';
 import { drawVehicle, onScreen } from './vehicles.js';
 
 const SPEED = 0.75; // pola na sekundę
+const WAKE = 7; // smugi śladu na wodzie
+const HW = TILE_W / 2;
+const HH = TILE_H / 2;
 
 /**
  * Statki płyną rzeką od brzegu mapy do brzegu, środkiem nurtu. Z portem pływają dwa.
@@ -89,13 +93,22 @@ export class Ships {
     return this.camera.toRotF(x, y);
   }
 
-  draw(buf, S) {
+  draw(buf, S, time) {
     if (!this.route) return;
     for (const sh of this.ships) {
       if (sh.wait > 0) continue; // za mapą
+      // ślad na wodzie: rozszerzające się i blednące smugi za rufą
+      for (let k = WAKE; k >= 1; k--) {
+        const w = this.at(sh.s - sh.dir * (0.42 + k * 0.2));
+        const f = k / WAKE;
+        const size = 9 + f * 17;
+        const sx = (w[0] - w[1]) * HW;
+        const sy = (w[0] + w[1]) * HH;
+        buf.sprite(S.puff, sx - size / 2, sy - size / 4, size, size / 2, packColor(1, 1, 1, 0.42 * (1 - f)));
+      }
       const p = this.at(sh.s);
       const q = this.at(sh.s + sh.dir * 0.9);
-      drawVehicle(buf, S, 'ship', q[0] - p[0], q[1] - p[1], p[0], p[1], 0);
+      drawVehicle(buf, S, 'ship', q[0] - p[0], q[1] - p[1], p[0], p[1], Math.sin((time || 0) * 2.2) * 0.7);
     }
   }
 }
