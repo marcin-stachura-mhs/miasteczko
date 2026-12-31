@@ -39,7 +39,7 @@ export class Hud {
     this.buildSide();
     this.buildDock();
     this.taskBox = el('div', 'panel task', this.root);
-    this.taskBox.addEventListener('click', () => this.taskBox.classList.toggle('collapsed'));
+    this.taskBox.addEventListener('click', () => (this.inviteTap ? this.inviteTap() : this.taskBox.classList.toggle('collapsed')));
 
     this.costTag = el('div', 'panel cost-tag', this.root);
     this.buildConfirm();
@@ -107,7 +107,7 @@ export class Hud {
   }
 
   buildDock() {
-    const bottom = el('div', 'bottom', this.root);
+    const bottom = (this.bottom = el('div', 'bottom', this.root));
     this.drawer = el('div', 'panel drawer', bottom);
     const dock = el('div', 'panel dock', bottom);
     dock.style.setProperty('--dock-n', String(CATEGORIES.length + 1));
@@ -160,6 +160,7 @@ export class Hud {
   renderDrawer() {
     const cat = this.category;
     const d = this.drawer;
+    if (!!cat !== d.classList.contains('open')) this.foldTask(!!cat);
     if (!cat) {
       d.classList.remove('open');
       this.toolButtons = null;
@@ -192,11 +193,16 @@ export class Hud {
         '<div class="info-text"><b>' + info.name + '</b><span>' + info.desc + '</span>' +
         chips(TOOLS[this.toolId], this.game.settings.budget) + '</div>';
       const help = el('button', 'btn help-btn', line);
-      help.textContent = '?';
+      help.innerHTML = '<span>?</span>';
       help.addEventListener('click', () => this.actions.openHelp(this.toolId));
     }
     this.markTool(this.toolId);
     d.classList.add('open');
+  }
+
+  // na malutkim ekranie (iPhone 4s) karta zadania zwija się do gwiazdki na czas budowania; stuknięcie ją rozwija
+  foldTask(on) {
+    if (this.root.clientWidth <= 500 && this.root.clientHeight <= 500) this.taskBox.classList.toggle('collapsed', on);
   }
 
   markTool(id) {
@@ -253,6 +259,7 @@ export class Hud {
 
   showPending(p) {
     this.pendingInfo = p;
+    this.root.classList.toggle('pending', !!p);
     if (!p) {
       this.confirmBox.classList.remove('show');
       return;
@@ -275,7 +282,9 @@ export class Hud {
     const h = this.root.clientHeight;
     const bw = this.confirmBox.offsetWidth || 150;
     const left = Math.max(8, Math.min(w - bw - 8, x - bw / 2));
-    const top = Math.max(70, Math.min(h - 230, y - 120));
+    // nad szufladą narzędzi (na małym ekranie jest niższa)
+    const low = Math.max(h - 230, this.bottom.offsetTop - this.confirmBox.offsetHeight - 8);
+    const top = Math.max(70, Math.min(low, y - 120));
     this.confirmBox.style.left = left + 'px';
     this.confirmBox.style.top = top + 'px';
   }
@@ -296,6 +305,7 @@ export class Hud {
 
   showTask(task, index, total) {
     const box = this.taskBox;
+    this.inviteTap = null;
     box.classList.remove('done');
     if (!task) {
       box.classList.remove('show');
@@ -313,6 +323,19 @@ export class Hud {
       });
     }
     box.classList.add('show');
+    this.foldTask(false); // nowe zadanie zawsze widać w całości
+  }
+
+  // miasto pokazowe: zamiast zadania zaproszenie do budowania własnego
+  showInvite(onTap) {
+    const box = this.taskBox;
+    box.innerHTML =
+      '<div class="task-star">' + icon('newCity', 30) + '</div><div class="task-body"><span>Zbuduj własne miasto</span></div>' +
+      '<button class="btn task-hint">' + icon('play', 24) + '</button>';
+    box.classList.remove('done');
+    box.classList.add('show');
+    this.inviteTap = onTap;
+    this.foldTask(false);
   }
 
   taskDone() {

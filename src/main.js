@@ -9,11 +9,10 @@ import { Hud } from './ui/hud.js';
 import { Dialogs } from './ui/dialogs.js';
 import { icon, preloadIcons } from './ui/icons.js';
 import { minimapDataUrl } from './ui/minimap.js';
-import { Storage } from './save/storage.js';
+import { Storage, DEMO } from './save/storage.js';
 import { Sfx } from './audio/sfx.js';
 import { Music } from './audio/music.js';
 import { unlockAudio } from './audio/audio.js';
-import { MAP_SIZES } from './config/constants.js';
 import { now } from './core/util.js';
 import { TASKS, taskStats } from './config/tasks.js';
 import { UpdateOverlay } from './ui/updater.js';
@@ -175,14 +174,26 @@ function start(root, canvas, game, storage, atlas) {
       setTimeout(showTask, 1400);
     }
   };
-  const showTask = () => hud.showTask(TASKS[game.taskIndex], game.taskIndex + 1, TASKS.length);
+  const showTask = () => {
+    if (game.name === DEMO) hud.showInvite(() => dialogs.newCity());
+    else hud.showTask(TASKS[game.taskIndex], game.taskIndex + 1, TASKS.length);
+  };
   ev.on('cityChanged', showTask);
   ev.on('month', checkTasks);
-  ev.on('built', () => setTimeout(checkTasks, 50));
+  ev.on('built', () => {
+    // pierwsza własna budowa w mieście pokazowym: odtąd to miasto gracza, zaproszenie znika
+    if (game.name === DEMO) {
+      game.name = '';
+      showTask();
+    }
+    setTimeout(checkTasks, 50);
+  });
 
   ev.on('cityChanged', () => {
     camera.setMap(game.city.w, game.city.h);
-    camera.zoom = window.innerWidth < 600 ? 0.8 : 1;
+    const [w, h] = [window.innerWidth, window.innerHeight];
+    // na ekranie iPhone'a 4s mniejsze pola, żeby było widać kawałek miasta
+    camera.zoom = Math.max(w, h) <= 480 ? 0.65 : w < 600 ? 0.8 : 1;
     camera.centerOn(game.city.w / 2, game.city.h / 2);
     renderer.invalidate();
     renderer.updateWarnings();
@@ -255,7 +266,7 @@ function start(root, canvas, game, storage, atlas) {
   window.addEventListener('orientationchange', () => setTimeout(resize, 300));
   resize();
 
-  // ---------- start: autozapis albo nowe miasto ----------
+  // ---------- start: autozapis albo miasto pokazowe ----------
   let loaded = false;
   try {
     const st = storage.load('auto');
@@ -266,10 +277,7 @@ function start(root, canvas, game, storage, atlas) {
   } catch (e) {
     loaded = false;
   }
-  if (!loaded) {
-    game.newCity({ size: MAP_SIZES.M });
-    dialogs.newCity(true);
-  }
+  if (!loaded) game.load(storage.load(DEMO));
   // gra bez internetu + aktualizacje z paskami postępu (przed restartem autozapis)
   setupOffline(new UpdateOverlay(root), autosave);
 
@@ -279,6 +287,8 @@ function start(root, canvas, game, storage, atlas) {
   // ---------- pętla ----------
   let last = now();
   let perfFrames = 0;
+  const slowPath = renderer.backend.isCanvas; // bez WebGL (iPhone 4s): decyzja o rozdzielczości szybciej
+  const perfWindow = slowPath ? 90 : 240;
   let perfTime = 0;
   const loop = () => {
     const t = now();
@@ -295,10 +305,10 @@ function start(root, canvas, game, storage, atlas) {
       hud.positionConfirm(vp[0], vp[1]);
     }
     // automatyczne obniżenie rozdzielczości na wolnych urządzeniach (np. iPad 4)
-    if (pixelRatio > 1 && perfFrames < 240) {
+    if (pixelRatio > 1 && perfFrames < perfWindow) {
       perfFrames++;
       perfTime += dt;
-      if (perfFrames === 240 && perfTime / 240 > 0.03) {
+      if (perfFrames === perfWindow && perfTime / perfWindow > (slowPath ? 0.045 : 0.03)) {
         pixelRatio = 1;
         resize();
       }

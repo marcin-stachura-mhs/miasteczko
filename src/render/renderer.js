@@ -1,7 +1,8 @@
 import { TILE_W, TILE_H, NET, TERRAIN, DIRS } from '../config/constants.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { zoneSprite } from '../config/zones.js';
-import { createGL, uploadTexture, QuadBuffer, packColor, WHITE } from './gl.js';
+import { GLBackend, packColor, WHITE } from './gl.js';
+import { CanvasBackend } from './canvas2d.js';
 import { hash2 } from '../core/rng.js';
 import { Traffic } from './traffic.js';
 import { SMOKE } from '../config/effects.js';
@@ -44,15 +45,15 @@ export class Renderer {
     this.camera = camera;
     this.atlas = atlas;
     this.sprites = atlas.sprites;
-    this.ctx = createGL(canvas);
-    this.gl = this.ctx.gl;
-    this.texture = uploadTexture(this.gl, atlas.canvas);
-    this.terrain = new QuadBuffer(this.ctx, 8192, false);
-    this.boats = new QuadBuffer(this.ctx, 64, true);
-    this.ground = new QuadBuffer(this.ctx, 4096, false);
-    this.objects = new QuadBuffer(this.ctx, 4096, false);
-    this.cars = new QuadBuffer(this.ctx, 256, true);
-    this.overlay = new QuadBuffer(this.ctx, 1024, true);
+    // WebGL, a gdy go nie ma (iOS 7) – zwykły Canvas 2D; ?stary=1 w adresie wymusza Canvas 2D do testów
+    const b = (/[?&]stary=1/.test(location.search) ? null : GLBackend.create(canvas, atlas)) || new CanvasBackend(canvas, atlas);
+    this.backend = b;
+    this.terrain = b.buffer(8192, false);
+    this.boats = b.buffer(64, true);
+    this.ground = b.buffer(4096, false);
+    this.objects = b.buffer(4096, false);
+    this.cars = b.buffer(256, true);
+    this.overlay = b.buffer(1024, true);
     this.builtVersion = -1;
     this.builtRot = -1;
     this.builtCity = null;
@@ -79,7 +80,7 @@ export class Renderer {
     if (this.meta.planeScale) this.planes.scale = this.meta.planeScale;
     if (this.meta.trainSpacing) this.trains.spacing = this.meta.trainSpacing;
     if (this.meta.trainCars) this.trains.maxCars = this.meta.trainCars;
-    this.flat = new QuadBuffer(this.ctx, 8192, false); // siatka do płynnego obrotu
+    this.flat = b.isCanvas ? null : b.buffer(8192, false); // siatka do płynnego obrotu (tylko WebGL)
     this.rotAnim = null; // { dir, t, pivot }
     this.fadeIn = 1;
     this.emitters = []; // kominy: { x, y, t }
@@ -316,7 +317,8 @@ export class Renderer {
   startRotation(dir) {
     if (this.rotAnim || !this.game.city) return false;
     const cam = this.camera;
-    this.buildFlatMesh();
+    if (this.flat) this.buildFlatMesh();
+    else this.backend.startFlat(cam, [this.terrain, this.ground]);
     this.rotAnim = { dir, t: 0, pivot: cam.screenToRotF(cam.cx, cam.cy) };
     return true;
   }
@@ -421,25 +423,16 @@ export class Renderer {
     this.time += dt;
     const c = this.game.city;
     if (!c) return;
-    const gl = this.gl;
-    const P = this.ctx.programs;
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(this.clear[0], this.clear[1], this.clear[2], 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.texture);
-    const view = this.camera.viewUniform();
+    const b = this.backend;
+    b.begin(this.camera, this.clear);
 
-    // w trakcie obrotu: tylko płaski teren obracany w shaderze
+    // w trakcie obrotu: tylko obracany płaski teren
     if (this.rotAnim) {
       const a = this.rotAnim;
       a.t += Math.max(dt, 1 / 60);
-      const phi = this.rotationAngle();
-      gl.useProgram(P.flat.prog);
-      gl.uniform4fv(P.flat.view, view);
-      gl.uniform4f(P.flat.rot, Math.cos(phi), Math.sin(phi), a.pivot[0], a.pivot[1]);
-      this.flat.draw();
+      b.drawFlat(this.rotationAngle(), a.pivot, this.flat);
       if (a.t >= ROTATE_TIME) {
+        b.endFlat();
         this.rotAnim = null;
         this.camera.rotate(a.dir);
         this.fadeIn = 0;
@@ -448,9 +441,6 @@ export class Renderer {
     }
 
     if (c.version !== this.builtVersion || this.camera.rot !== this.builtRot || c !== this.builtCity) this.rebuild();
-    gl.useProgram(P.sprite.prog);
-    gl.uniform4fv(P.sprite.view, view);
-    gl.uniform1f(P.sprite.alpha, 1);
     this.terrain.draw();
     // statki między wodą a mostami
     this.ships.update(dt);
@@ -462,7 +452,7 @@ export class Renderer {
 
     // po obrocie budynki i auta pojawiają się płynnie
     if (this.fadeIn < 1) this.fadeIn = Math.min(1, this.fadeIn + dt / FADE_IN_TIME + 0.001);
-    gl.uniform1f(P.sprite.alpha, this.fadeIn);
+    b.setAlpha(this.fadeIn);
     this.trains.update(dt);
     this.traffic.closed = this.trains.closed;
     this.traffic.update(dt);
@@ -475,7 +465,7 @@ export class Renderer {
     this.buildOverlay(dt);
     this.overlay.upload();
     this.overlay.draw();
-    gl.uniform1f(P.sprite.alpha, 1);
+    b.setAlpha(1);
   }
 
   // auta, wagony i rogatki w jednej kolejności od tyłu do przodu

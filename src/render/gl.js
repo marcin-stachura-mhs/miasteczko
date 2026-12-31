@@ -41,13 +41,67 @@ void main() {
   gl_FragColor = texture2D(u_tex, v_uv) * v_color * u_alpha;
 }`;
 
-export const MAX_QUADS = 16383; // limit indeksów Uint16 w WebGL1
+const MAX_QUADS = 16383; // limit indeksów Uint16 w WebGL1
 const FLOATS_PER_VERT = 5; // x, y, u, v, kolor (4 bajty)
 
-export function createGL(canvas) {
+/**
+ * Rysowanie przez WebGL. Ten sam interfejs ma CanvasBackend (canvas2d.js) dla urządzeń bez WebGL:
+ * buffer, begin, setAlpha, startFlat/drawFlat/endFlat (płynny obrót) i bufory z reset/sprite/upload/draw.
+ */
+export class GLBackend {
+  /** Zwraca null, gdy przeglądarka nie ma WebGL. */
+  static create(canvas, atlas) {
+    const ctx = createGL(canvas);
+    return ctx ? new GLBackend(canvas, ctx, atlas) : null;
+  }
+
+  constructor(canvas, ctx, atlas) {
+    this.canvas = canvas;
+    this.ctx = ctx;
+    this.gl = ctx.gl;
+    this.texture = uploadTexture(this.gl, atlas.canvas);
+    this.view = null;
+  }
+
+  buffer(capacity, dynamic) {
+    return new QuadBuffer(this.ctx, capacity, dynamic);
+  }
+
+  begin(camera, clear) {
+    const gl = this.gl;
+    const P = this.ctx.programs.sprite;
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(clear[0], clear[1], clear[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture);
+    this.view = camera.viewUniform();
+    gl.useProgram(P.prog);
+    gl.uniform4fv(P.view, this.view);
+    gl.uniform1f(P.alpha, 1);
+  }
+
+  setAlpha(a) {
+    this.gl.uniform1f(this.ctx.programs.sprite.alpha, a);
+  }
+
+  // siatka obrotu (mesh) powstaje w rendererze, tu tylko rysowanie obracane w shaderze
+  drawFlat(phi, pivot, mesh) {
+    const gl = this.gl;
+    const P = this.ctx.programs.flat;
+    gl.useProgram(P.prog);
+    gl.uniform4fv(P.view, this.view);
+    gl.uniform4f(P.rot, Math.cos(phi), Math.sin(phi), pivot[0], pivot[1]);
+    mesh.draw();
+  }
+
+  endFlat() {}
+}
+
+function createGL(canvas) {
   const opts = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true };
   const gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
-  if (!gl) throw new Error('WebGL niedostępny');
+  if (!gl) return null;
   // stałe lokalizacje atrybutów -> te same bufory działają z oboma programami
   const loc = { pos: 0, uv: 1, color: 2 };
   const programs = {};
@@ -101,7 +155,7 @@ function program(gl, vs, fs) {
   return p;
 }
 
-export function uploadTexture(gl, canvas) {
+function uploadTexture(gl, canvas) {
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -124,7 +178,7 @@ export const WHITE = packColor(1, 1, 1, 1);
  * Bufor czworokątów. Dane rosną w CPU; upload() dzieli je na partie po MAX_QUADS.
  * dynamic=true -> bufor przepisywany co klatkę (podgląd, auta, ogień).
  */
-export class QuadBuffer {
+class QuadBuffer {
   constructor(ctx, capacity, dynamic) {
     this.gl = ctx.gl;
     this.loc = ctx.loc;

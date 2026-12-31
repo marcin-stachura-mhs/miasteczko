@@ -1,4 +1,5 @@
-// Build gry: jeden plik game.js (IIFE) zgodny z Safari 10 (iPad 4 / iOS 10.3).
+// Build gry: jeden plik game.js (IIFE) zgodny z Safari 10 (iPad 4 / iOS 10.3)
+// i osobno game.legacy.js/.css dla iOS 7-9 (tools/legacy.mjs) - index.html wczytuje jedną z tych wersji.
 //   node build.mjs build    -> dist/ (zminifikowane, z obsługą offline: sw.js + offline.appcache)
 //   node build.mjs dev      -> serwer na http://0.0.0.0:5173 z przebudową przy zmianach (bez trybu offline)
 //   node build.mjs preview  -> build + serwer statyczny na http://0.0.0.0:4173 (test offline/aktualizacji na iPadzie)
@@ -8,6 +9,7 @@ import { cpSync, mkdirSync, rmSync, readdirSync, readFileSync, writeFileSync, ex
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { join, extname, relative, resolve } from 'node:path';
+import { legacyCss, legacyJs } from './tools/legacy.mjs';
 
 const mode = process.argv[2] || 'build';
 const outdir = 'dist';
@@ -35,21 +37,31 @@ const options = {
 };
 
 if (dev) {
-  const ctx = await esbuild.context(options);
+  // stara wersja przebudowuje się w tle, nie wstrzymując zwykłej
+  const legacy = { name: 'legacy', setup: (b) => b.onEnd(() => void writeLegacy().catch((e) => console.error('wersja iOS 7:', e.message))) };
+  const ctx = await esbuild.context({ ...options, plugins: [legacy] });
   await ctx.watch();
   const { port } = await ctx.serve({ servedir: outdir, port: 5173, host: '0.0.0.0' });
   printUrls(port);
 } else {
-  await esbuild.build(options);
+  await Promise.all([esbuild.build(options), writeLegacy()]);
   writeOfflineFiles();
   console.log(`  wersja ${version}`);
   if (mode === 'preview') serveStatic(4173);
+}
+
+// Wersja dla iOS 7-9: ES5 + CSS bez zmiennych
+async function writeLegacy() {
+  const [js, css] = await Promise.all([legacyJs(options), legacyCss(options)]);
+  writeFileSync(`${outdir}/game.legacy.js`, js);
+  writeFileSync(`${outdir}/game.legacy.css`, css);
 }
 
 // Wersja = skrót zawartości źródeł i zasobów: zmienia się tylko, gdy coś się naprawdę zmieniło.
 function sourceVersion() {
   const h = createHash('sha1');
   for (const dir of ['src', 'public']) for (const f of listFiles(dir)) h.update(f).update(readFileSync(f));
+  h.update(readFileSync('tools/legacy.mjs'));
   return h.digest('hex').slice(0, 10);
 }
 
@@ -83,7 +95,8 @@ function writeOfflineFiles() {
 
   const sw = readFileSync('src/pwa/sw.template.js', 'utf8')
     .replace('%VERSION%', version)
-    .replace('%FILES%', JSON.stringify(files));
+    // przeglądarka z Service Workerem nigdy nie użyje wersji dla iOS 7-9
+    .replace('%FILES%', JSON.stringify(files.filter((f) => f[0].indexOf('game.legacy.') !== 0)));
   writeFileSync(`${outdir}/sw.js`, sw);
 
   const appcache = ['CACHE MANIFEST', `# wersja ${version}`, ...files.map((f) => f[0]), '', 'NETWORK:', '*', ''].join('\n');

@@ -1,0 +1,60 @@
+/*
+ * Dodatek do ui.css tylko dla starego Safari (iOS 7–9), sklejany do game.legacy.css przez tools/legacy.mjs.
+ * Wartości w px zamiast zmiennych. iPhone 4s: 320x480 (z ikonki), ok. 320x372 w Safari, poziomo ok. 480x212.
+ */
+
+/* bez paint-order biały obrys przykryłby literę na kompasie */
+.nlabel { stroke: none; }
+
+@media (max-width: 340px) {
+  .dock-btn { width: 9vw; }
+  .dock-btn .icon { width: 28px; height: 28px; }
+}
+
+/* ---------- niski ekran: jak najwięcej miejsca dla miasta ---------- */
+@media (max-height: 500px) {
+  /* boczne przyciski tuż pod górnym paskiem, bez kompasu */
+  .side { top: 60px; transform: none; }
+  .compass { display: none; }
+  /* szuflada: same narzędzia; opis jest w pomocy pod znakiem zapytania na rogu */
+  .drawer-tools { padding-bottom: 0; border-bottom: none; }
+  .tool { padding: 4px 2px 3px; }
+  .tool-pic { height: 38px; }
+  .tool-pic img { max-height: 38px; }
+  .tool-pic .icon { width: 38px; height: 38px; }
+  .tool-label { margin-top: 1px; }
+  .drawer-tools + .drawer-info { position: absolute; top: -17px; right: -3px; padding: 0; }
+  .drawer-tools + .drawer-info .info-text { display: none; }
+  .drawer-tools + .drawer-info .help-btn { margin: 0; width: 34px; height: 34px; font-size: 19px; border: 2px solid #fff; box-sizing: border-box; }
+  /* gdy trzeba wybrać ✗ albo ✓, na mapie zostają tylko te przyciski */
+  .confirm-btn { width: 46px; height: 46px; }
+  .confirm-btn .icon { width: 42px; height: 42px; }
+  .pending .task.show,
+  .pending .side { opacity: 0; visibility: hidden; }
+}
+@media (max-height: 420px) {
+  .modal { max-height: 94%; }
+  .modal-close { top: 8px; right: 10px; }
+  .modal-close .icon { width: 34px; height: 34px; }
+  .modal-title { margin-bottom: 8px; font-size: 19px; }
+  .big-btn { height: 74px; }
+  .big-btn .icon { width: 38px; height: 38px; }
+  .toggle .icon { width: 34px; height: 34px; }
+  .go-btn { height: 54px; margin: 4px 0; }
+}
+@media (max-height: 340px) {
+  .drawer { max-width: 330px; }
+  .info-text span,
+  .tool-label { display: none; }
+  /* poziomo szuflada zajmuje środek mapy: znika na czas wyboru ✗ albo ✓ */
+  .pending .drawer.open { opacity: 0; visibility: hidden; }
+}
+
+/* ---------- gra z ikonki: pasek stanu telefonu (20 px) leży na grze ---------- */
+.standalone .topbar,
+.standalone .topbar-right { top: 24px; }
+.standalone .task,
+.standalone .toast { top: 78px; }
+@media (max-height: 500px) {
+  .standalone .side { top: 76px; }
+}

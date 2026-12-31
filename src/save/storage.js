@@ -1,7 +1,10 @@
 import { serialize, deserialize } from './serialize.js';
+import demoCity from '../config/demoCity.js';
 
 const PREFIX = 'miasteczko.';
 export const SLOTS = ['auto', '1', '2', '3', '4'];
+// Miasto pokazowe: dodatkowy „slot” tylko do odczytu; tak samo nazywa się wczytane miasto, póki gracz nic w nim nie zmieni
+export const DEMO = 'demo';
 
 /** Zapisy w localStorage: slot "auto" (autozapis) + 4 sloty gracza, każdy z miniaturką mapy. */
 export class Storage {
@@ -22,6 +25,7 @@ export class Storage {
   }
 
   load(slot) {
+    if (slot === DEMO) return deserialize(demoCity);
     const raw = safeGet(PREFIX + 'slot.' + slot);
     if (!raw) return null;
     return deserialize(JSON.parse(raw));

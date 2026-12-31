@@ -104,6 +104,22 @@ svg,
 .btn:active { transform: scale(0.9); }
 .btn.active { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 .btn.disabled { opacity: 0.3; }
+/* Safari 7–10 nie stosuje align-items i justify-content do zawartości <button> (układa ją od lewej i od góry),
+   dlatego środkują ją marginesy auto; w nowszych przeglądarkach wynik jest ten sam */
+.btn > *,
+.confirm-btn > * { margin: auto; }
+.go-btn > * { margin-top: auto; margin-bottom: auto; }
+.go-btn > :first-child { margin-left: auto; }
+.go-btn > :last-child { margin-right: auto; }
+.big-btn > *,
+.tool > *,
+.style-btn > *,
+.slot > * { margin-left: auto; margin-right: auto; }
+.big-btn > .icon,
+.slot > :first-child { margin-top: auto; }
+.big-btn > span,
+.slot > .slot-info,
+.slot.empty > .icon { margin-bottom: auto; }
 .divider { flex: 0 0 auto; width: 1px; align-self: stretch; margin: 8px 4px; background: var(--panel-line); }
 .divider.h { width: auto; height: 1px; margin: 4px 8px; }
 
@@ -191,6 +207,8 @@ svg,
 .task-body .icon { flex: 0 0 auto; margin-right: 8px; }
 .task-hint { width: 42px; height: 42px; margin-left: 8px; background: #e3f2fd; }
 .task-hint .icon { width: 32px; height: 32px; }
+.task.collapsed { padding: 5px 12px 15px; }
+.task.collapsed .task-star { margin-right: 0; }
 .task.collapsed .task-body,
 .task.collapsed .task-hint { display: none; }
 .task.done { background: #dcedc8; transform: scale(1.06); }
@@ -480,7 +498,7 @@ svg,
 .slot-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin-top: 4px; text-align: center; font-size: 15px; font-weight: 800; }
 .slot-info small { flex: 0 0 100%; }
 .badge { position: absolute; top: 8px; left: 8px; padding: 1px 7px; border-radius: 8px; font-size: 11px; font-weight: 800; color: #fff; background: #1e88e5; }
-.slot.confirm { box-shadow: inset 0 0 0 4px var(--ok); }
+.slot.ask { box-shadow: inset 0 0 0 4px var(--ok); }
 .confirm-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 
 .help-head { display: flex; align-items: center; padding-right: 44px; }
@@ -610,6 +628,8 @@ svg,
   .seg { padding: 0 4px; font-size: 12px; }
   .seg .icon { width: 18px; height: 18px; margin-right: 2px; }
   .rci-col .icon { width: 15px; height: 15px; margin: 1px 0 0; }
+  /* wąski przycisk: ikona obok przełącznika, nie pod nim */
+  .toggle .icon { position: relative; left: -9px; width: 34px; height: 34px; }
 }
 
 /* wybór stylu grafiki w menu */

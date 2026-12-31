@@ -4,7 +4,9 @@ import { icon } from './icons.js';
 import { MAP_SIZES, ZONE } from '../config/constants.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { ZONE_CAPACITY, LEVEL_LAND_VALUE, zoneSprite } from '../config/zones.js';
-import { SLOTS } from '../save/storage.js';
+import { SLOTS, DEMO } from '../save/storage.js';
+import { minimapDataUrl } from './minimap.js';
+import demoCity from '../config/demoCity.js';
 import { TOOL_INFO, GUIDE } from '../config/help.js';
 import { TOOLS } from '../config/tools.js';
 import { offlineState } from '../pwa/offline.js';
@@ -151,7 +153,7 @@ export class Dialogs {
     });
   }
 
-  newCity(firstRun) {
+  newCity() {
     const choice = { size: 'M', budget: false, disasters: false, problems: false };
     this.open((box) => {
       title(box, 'Nowe miasto');
@@ -178,7 +180,6 @@ export class Dialogs {
         });
       });
     });
-    if (firstRun) this.layer.querySelector('.modal-close').style.display = 'none';
   }
 
   slots(mode) {
@@ -187,9 +188,10 @@ export class Dialogs {
       (box) => {
         title(box, mode === 'save' ? 'Zapisz' : 'Wczytaj');
         const grid = el('div', 'slots', box);
-        for (const slot of SLOTS) {
+        for (const slot of mode === 'load' ? SLOTS.concat(DEMO) : SLOTS) {
           if (mode === 'save' && slot === 'auto') continue;
-          const info = storage.info(slot);
+          const demo = slot === DEMO;
+          const info = demo ? { population: demoCity.population, year: demoCity.year, thumbnail: minimapDataUrl(storage.load(DEMO).city, 96) } : storage.info(slot);
           const card = el('button', 'slot' + (info ? '' : ' empty'), grid);
           if (slot === 'auto') card.classList.add('auto');
           if (info) {
@@ -200,14 +202,15 @@ export class Dialogs {
           } else {
             card.innerHTML = icon(mode === 'save' ? 'save' : 'load', 40);
           }
-          if (slot === 'auto') card.insertAdjacentHTML('beforeend', '<span class="badge">auto</span>');
+          if (demo || slot === 'auto') card.insertAdjacentHTML('beforeend', '<span class="badge">' + slot + '</span>');
           card.addEventListener('click', () => {
+            // nadpisanie zapisu i wczytanie demo (zastępuje obecne miasto) wymagają drugiego stuknięcia
+            if (info && (mode === 'save' || demo) && !card.classList.contains('ask')) {
+              card.classList.add('ask');
+              card.insertAdjacentHTML('beforeend', '<span class="confirm-icon">' + icon('check', 44) + '</span>');
+              return;
+            }
             if (mode === 'save') {
-              if (info && !card.classList.contains('confirm')) {
-                card.classList.add('confirm');
-                card.insertAdjacentHTML('beforeend', '<span class="confirm-icon">' + icon('check', 44) + '</span>');
-                return;
-              }
               const ok = this.actions.save(slot);
               this.close();
               this.actions.toast(icon(ok ? 'check' : 'close', 36));

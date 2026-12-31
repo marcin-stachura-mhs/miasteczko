@@ -67,7 +67,7 @@ function blob(city, rng, radius, fn) {
 }
 
 // Szum wartości z interpolacją – wystarczający do rozmieszczenia lasów.
-function valueNoise(size, rng, cell) {
+export function valueNoise(size, rng, cell) {
   const g = Math.ceil(size / cell) + 2;
   const grid = new Float32Array(g * g);
   for (let i = 0; i < grid.length; i++) grid[i] = rng();

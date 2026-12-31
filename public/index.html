@@ -13,7 +13,18 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="icon" href="assets/icon-180.png">
-  <link rel="stylesheet" href="game.css">
+  <script>
+    // Dwie wersje tej samej gry: zwykła (Safari 10+) i dla starych urządzeń (iOS 7-9, np. iPhone 4s).
+    // Rozstrzyga sama składnia: strzałki i let zna dopiero Safari 10. ?stary=1 w adresie wymusza starą wersję do testów.
+    var oldBrowser = /[?&]stary=1/.test(location.search);
+    try {
+      new Function('"use strict"; let a = (x) => `${x}`; class B {}');
+    } catch (e) {
+      oldBrowser = true;
+    }
+    if (oldBrowser && navigator.standalone) document.documentElement.className = 'standalone';
+    document.write('<link rel="stylesheet" href="' + (oldBrowser ? 'game.legacy.css' : 'game.css') + '">');
+  </script>
 </head>
 <body>
   <div id="app">
@@ -34,6 +45,8 @@
       document.body.appendChild(box);
     };
   </script>
-  <script src="game.js"></script>
+  <script>
+    document.write('<script src="' + (oldBrowser ? 'game.legacy.js' : 'game.js') + '"><\/script>');
+  </script>
 </body>
 </html>

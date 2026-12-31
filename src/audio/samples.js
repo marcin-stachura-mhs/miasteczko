@@ -30,22 +30,37 @@ export class Samples {
     const c = audioContext();
     if (!c) return;
     this.started = true;
-    for (const name of SAMPLE_NAMES) {
-      const xhr = new XMLHttpRequest();
-      xhr.open('GET', 'assets/sounds/' + name + '.m4a');
-      xhr.responseType = 'arraybuffer';
-      xhr.onload = () => {
-        if (xhr.status && xhr.status !== 200) return;
+    for (const name of SAMPLE_NAMES) this.fetch(c, name, false);
+  }
+
+  /**
+   * iOS 7 potrafi oddać z pamięci offline pustą odpowiedź, a decodeAudioData(null) rzuca tam wyjątek
+   * (DOM Exception 12). Pustą pobieramy raz jeszcze, z pominięciem pamięci; bez nagrania gra dźwięk syntezowany.
+   */
+  fetch(c, name, again) {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', 'assets/sounds/' + name + '.m4a' + (again ? '?again=1' : ''));
+    xhr.responseType = 'arraybuffer';
+    xhr.onload = () => {
+      if (xhr.status && xhr.status !== 200) return;
+      const data = xhr.response;
+      if (!data || !data.byteLength) {
+        if (!again) this.fetch(c, name, true);
+        return;
+      }
+      try {
         // Safari 10 zna tylko wersję z wywołaniami zwrotnymi
         const p = c.decodeAudioData(
-          xhr.response,
+          data,
           (buf) => (this.buffers[name] = buf),
           () => {}
         );
         if (p && p.catch) p.catch(() => {});
-      };
-      xhr.send();
-    }
+      } catch (e) {
+        // uszkodzone nagranie: zostaje dźwięk syntezowany
+      }
+    };
+    xhr.send();
   }
 
   /** true, jeśli zagrało (false -> wołający może zagrać dźwięk syntezowany). */

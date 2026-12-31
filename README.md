@@ -2,7 +2,8 @@
 
 Darmowa, prosta gra w budowanie miasta, zrobiona z myślą o dzieciach i ekranach dotykowych
 (tablety, telefony). Zamiast tekstu są ikony, a pieniądze, katastrofy i kłopoty można wyłączyć.
-Działa w przeglądarce (WebGL 1) od iPada 4 (iOS 10.3) po współczesne iPhone'y.
+Działa w przeglądarce (WebGL 1) od iPada 4 (iOS 10.3) po współczesne iPhone'y. Dla iOS 7–9 (np. iPhone 4s)
+build dokłada osobną, uproszczoną technicznie wersję tej samej gry.
 
 Gra jest inspirowana klasycznym SimCity z 1989 roku. Nie jest związana z Electronic Arts ani Maxis;
 SimCity jest znakiem towarowym Electronic Arts. Styl „Bajkowy” ma własne grafiki, styl „Klasyczny”
@@ -67,6 +68,21 @@ Uproszczenie względem klasyka: drogi przewodzą prąd, więc linie energetyczne
 - Autozapis co rok gry i przy zamknięciu karty, do tego 4 sloty w `localStorage`.
 - **Eksport/Import** do pliku JSON. Na iOS 10 nie da się pobrać pliku, więc jest też pole tekstowe z przyciskiem „Kopiuj” i wklejaniem przy imporcie.
 
+## Miasto pokazowe
+
+Przy pierwszym uruchomieniu (bez autozapisu) gra otwiera gotowe miasto na średniej mapie: ok. 12 tys. mieszkańców, wszystkie
+budynki, pociągi, statki i samolot. Karta „Zbuduj własne miasto” prowadzi do okna nowego miasta, a pierwsza własna budowa
+sprawia, że demo staje się zwykłym miastem gracza. Później demo jest w menu **Wczytaj** (ostatnia karta, dwa stuknięcia,
+bo zastępuje obecne miasto).
+
+Miasto jest zwykłym zapisem gry w `src/config/demoCity.js`. Plan (ulice, tory, budynki, strefy) jest w `tools/make_demo.mjs`:
+stawia go `Editor`, więc obowiązują zasady gracza, a potem 36 miesięcy rozwija je prawdziwa symulacja. Generator zgłosi błąd,
+gdy coś jest niedozwolone albo nie ma prądu lub dojazdu.
+
+```bash
+node tools/make_demo.mjs --map   # zapisuje demo i wypisuje mapę oraz liczby
+```
+
 ## Struktura kodu
 
 ```
@@ -75,11 +91,12 @@ src/
   core/     zdarzenia, RNG, drobne narzędzia
   world/    stan mapy (City), generator terenu, Editor (plan → wykonanie → cofnij), trasy L/prostokąty
   sim/      symulacja: dojazd, prąd, wpływy (zanieczyszczenia, policja, wartość terenu), strefy, budżet, katastrofy
-  render/   WebGL: atlas tekstur, wsadowe rysowanie, kamera izometryczna z obrotem, ruch aut, proceduralne kafle
+  render/   WebGL (gl.js) albo Canvas 2D (canvas2d.js): atlas, warstwy, kamera izometryczna z obrotem, ruch aut, proceduralne kafle
   input/    gesty (touch + mysz, bez Pointer Events – iOS 10) i kontroler narzędzi
   ui/       HUD, okna, ikony SVG, style
   audio/    efekty syntezowane w WebAudio + generatywna, spokojna muzyczka
   save/     serializacja (RLE + base64) i localStorage
+  legacy/   zamienniki brakujących funkcji i dodatkowe style dla iOS 7–9
 ```
 
 Moduły komunikują się przez `game.events`, a symulacja nie wie nic o renderowaniu ani o UI.
@@ -90,6 +107,21 @@ Moduły komunikują się przez `game.events`, a symulacja nie wie nic o renderow
 - Bez Pointer Events, flex `gap`, `inset` i `Object.values`.
 - WebGL 1 z indeksami Uint16, atlas 2048×2048.
 - Na wolnych urządzeniach rozdzielczość renderowania spada automatycznie do 1×.
+
+### Stare urządzenia: iOS 7–9 (iPhone 4s)
+
+Te same źródła są budowane drugi raz (`tools/legacy.mjs`) do `game.legacy.js` i `game.legacy.css`. Krótki skrypt
+w `index.html` sprawdza, czy przeglądarka zna składnię ES6, i wczytuje jedną z wersji, więc nowsze urządzenia
+dostają dokładnie to, co wcześniej.
+
+- **JS**: esbuild → Babel (ES5) → esbuild; brakujące funkcje (`Promise`, `Map`, `Object.assign`…) są w `src/legacy/polyfills.js`.
+- **CSS**: zmienne `var()` wyliczone na stałe także w `@media`, przedrostki `-webkit-`, poprawki z `src/legacy/legacy.css`.
+- **Rysowanie**: iOS 7 nie ma WebGL, więc działa Canvas 2D (`src/render/canvas2d.js`). Miasto jest podzielone na
+  kwadraty 256×256, które maluje się raz, a potem tylko te, w których coś się zmieniło.
+- **Test na komputerze**: `?stary=1` w adresie wymusza starą wersję i Canvas 2D. W `npm run dev` stara wersja też się przebudowuje.
+- `tests/legacy.test.js` nie przepuści funkcji przeglądarki, których iOS 7 nie zna.
+- **Certyfikat https**: GitHub Pages używa Let's Encrypt (ISRG Root X1), którego iOS przed wersją 10 nie zna, więc Safari pokaże
+  ostrzeżenie. Bez ostrzeżenia działa sieć lokalna: `npm run preview` i adres `http://<ip komputera>:4173`.
 
 ## Grafiki (Codex)
 
