@@ -244,13 +244,95 @@ function band(ctx, mask, w, color) {
   poly(ctx, 1, 0, [[lo, lo], [hi, lo], [hi, hi], [lo, hi]], color);
 }
 
-function paintRoad(mask) {
+// narożnik kafla, przy którym stykają się dwa sąsiednie ramiona (bity masek: N=1, E=2, S=4, W=8)
+const ROAD_TURNS = [
+  [3, [1, 0]],
+  [6, [1, 1]],
+  [12, [0, 1]],
+  [9, [0, 0]],
+];
+
+// łuk wokół punktu k (lokalne współrzędne kafla) od kierunku u1 do u2, promień r -> lista punktów
+function arcPts(k, u1, u2, r, steps) {
+  const out = [];
+  for (let j = 0; j <= steps; j++) {
+    const f = (j / steps) * Math.PI * 0.5;
+    const c = Math.cos(f);
+    const s = Math.sin(f);
+    out.push([k[0] + r * (c * u1[0] + s * u2[0]), k[1] + r * (c * u1[1] + s * u2[1])]);
+  }
+  return out;
+}
+
+// wektory jednostkowe od narożnika k w głąb kafla (wzdłuż obu jego krawędzi)
+function cornerAxes(k) {
+  return [[k[0] ? -1 : 1, 0], [0, k[1] ? -1 : 1]];
+}
+
+// zakręt: ćwiartka pierścienia wokół narożnika kafla, środek drogi w połowie krawędzi (promień 0.5)
+function curveBand(ctx, k, w, color) {
+  const [u1, u2] = cornerAxes(k);
+  const outer = arcPts(k, u1, u2, 0.5 + w, 16);
+  const inner = arcPts(k, u1, u2, 0.5 - w, 16).reverse();
+  poly(ctx, 1, 0, outer.concat(inner), color);
+}
+
+// ukośny odcinek (schodki zakrętów): od połowy jednej krawędzi do połowy drugiej, na krawędziach tej samej
+// szerokości co prosta droga, więc styka się bez szwów z prostymi, łukami i kolejnymi odcinkami ukośnymi
+function diagonalBand(ctx, k, w, color) {
+  const [u1, u2] = cornerAxes(k);
+  const at = (u, r) => [k[0] + r * u[0], k[1] + r * u[1]];
+  poly(ctx, 1, 0, [at(u1, 0.5 - w), at(u1, 0.5 + w), at(u2, 0.5 + w), at(u2, 0.5 - w)], color);
+}
+
+function paintRoadDiagonal(mask) {
   const { canvas, ctx } = makeCanvas(TW, TH);
-  band(ctx, mask, 0.36, '#cfcabd');
-  band(ctx, mask, 0.29, '#5d6270');
-  // linia środkowa
+  const k = ROAD_TURNS.filter((t) => t[0] === mask)[0][1];
+  diagonalBand(ctx, k, 0.36, '#cfcabd');
+  diagonalBand(ctx, k, 0.29, '#5d6270');
+  const [u1, u2] = cornerAxes(k);
   ctx.strokeStyle = '#f5f1e3';
   ctx.lineWidth = 1.6;
+  ctx.setLineDash([5, 5]);
+  line(ctx, [k[0] + 0.5 * u1[0], k[1] + 0.5 * u1[1]], [k[0] + 0.5 * u2[0], k[1] + 0.5 * u2[1]]);
+  ctx.setLineDash([]);
+  return { canvas, oy: 0 };
+}
+
+// zaokrąglony krawężnik na skrzyżowaniu: wypełnia kąt wklęsły między ramionami łukiem wokół narożnika kafla
+function fillet(ctx, k, w, color) {
+  const [u1, u2] = cornerAxes(k);
+  const r = 0.5 - w;
+  const corner = [0.5 + (k[0] ? w : -w), 0.5 + (k[1] ? w : -w)];
+  poly(ctx, 1, 0, [corner].concat(arcPts(k, u1, u2, r, 10)), color);
+}
+
+function paintRoad(mask) {
+  const { canvas, ctx } = makeCanvas(TW, TH);
+  const turn = ROAD_TURNS.filter((t) => t[0] === mask)[0];
+  ctx.strokeStyle = '#f5f1e3';
+  ctx.lineWidth = 1.6;
+  if (turn) {
+    // płynny zakręt zamiast dwóch odcinków pod kątem prostym
+    const k = turn[1];
+    curveBand(ctx, k, 0.36, '#cfcabd');
+    curveBand(ctx, k, 0.29, '#5d6270');
+    const [u1, u2] = cornerAxes(k);
+    const mid = arcPts(k, u1, u2, 0.5, 16).map((p) => pt(1, 0, p[0], p[1]));
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    mid.forEach((p, j) => (j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    return { canvas, oy: 0 };
+  }
+  band(ctx, mask, 0.36, '#cfcabd');
+  // skrzyżowania na 3 i 4 drogi: zaokrąglone narożniki chodnika i jezdni
+  const fillets = ROAD_TURNS.filter((t) => (mask & t[0]) === t[0] && (mask & ~t[0]));
+  for (const t of fillets) fillet(ctx, t[1], 0.36, '#cfcabd');
+  band(ctx, mask, 0.29, '#5d6270');
+  for (const t of fillets) fillet(ctx, t[1], 0.29, '#5d6270');
+  // linia środkowa
   ctx.setLineDash([5, 5]);
   const straightNS = (mask & 5) && !(mask & 10);
   const straightEW = (mask & 10) && !(mask & 5);
@@ -596,17 +678,18 @@ function paintSparkle() {
 // Auto: płótno 48x40, środek podstawy auta w punkcie (24, 26) – traffic.js rysuje względem tego punktu.
 export const CAR_ANCHOR = [24, 26];
 
-function paintCar(color, axis) {
+// kierunki aut w obróconym widoku: wzdłuż osi a, osi b i dwóch przekątnych (ukośne drogi)
+export const CAR_DIRS = { a: [1, 0], b: [0, 1], d1: [1, 1], d2: [1, -1] };
+
+// Auto jako bryła obrócona w płaszczyźnie kafla (kierunek dir w lokalnych współrzędnych a, b).
+// Rysujemy tylko ściany zwrócone do widza (normalna w stronę +a+b), potem dach i kabinę.
+function paintCar(color, dirKey) {
   const { canvas, ctx } = makeCanvas(48, 40);
-  const L = 0.3;
-  const W = 0.16;
-  const box = axis === 'a' ? [L, W] : [W, L];
+  const d = CAR_DIRS[dirKey];
+  const len = Math.sqrt(d[0] * d[0] + d[1] * d[1]);
+  const f = [d[0] / len, d[1] / len];
+  const sd = [-f[1], f[0]];
   const tr = (a, b, z) => [CAR_ANCHOR[0] + (a - b) * 64, CAR_ANCHOR[1] + (a + b - 1) * 32 - z];
-  const a0 = 0.5 - box[0] / 2;
-  const a1 = 0.5 + box[0] / 2;
-  const b0 = 0.5 - box[1] / 2;
-  const b1 = 0.5 + box[1] / 2;
-  const h = 7;
   const face = (pts, col) => {
     ctx.beginPath();
     pts.forEach((p, k) => {
@@ -618,23 +701,38 @@ function paintCar(color, axis) {
     ctx.fillStyle = col;
     ctx.fill();
   };
+  // narożniki prostopadłościanu: długość L wzdłuż f, szerokość W wzdłuż sd, środek (0.5, 0.5) + przesunięcie
+  const corners = (L, W, off) => {
+    const c = [0.5 + off[0], 0.5 + off[1]];
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [
+      c[0] + (i * L * f[0] + j * W * sd[0]) / 2,
+      c[1] + (i * L * f[1] + j * W * sd[1]) / 2,
+    ]);
+  };
+  const box = (L, W, z0, z1, top, colB, colA, off) => {
+    const q = corners(L, W, off || [0, 0]);
+    for (let k = 0; k < 4; k++) {
+      const p0 = q[k];
+      const p1 = q[(k + 1) % 4];
+      // normalna ściany na zewnątrz: od środka do środka krawędzi
+      const mx = (p0[0] + p1[0]) / 2 - 0.5 - (off ? off[0] : 0);
+      const my = (p0[1] + p1[1]) / 2 - 0.5 - (off ? off[1] : 0);
+      if (mx + my <= 1e-6) continue;
+      // światło od strony +a: ściany zwrócone w stronę +a jaśniejsze niż te w stronę +b
+      face([[p0[0], p0[1], z0], [p1[0], p1[1], z0], [p1[0], p1[1], z1], [p0[0], p0[1], z1]], mx >= my ? colA : colB);
+    }
+    face(q.map((p) => [p[0], p[1], z1]), top);
+  };
+  const L = 0.3;
+  const W = 0.16;
+  const h = 7;
   // cień
   ctx.globalAlpha = 0.25;
-  face([[a0, b0, 0], [a1 + 0.04, b0, 0], [a1 + 0.04, b1 + 0.04, 0], [a0, b1 + 0.04, 0]], '#000');
+  face(corners(L + 0.03, W + 0.03, [0.025, 0.025]).map((p) => [p[0], p[1], 0]), '#000');
   ctx.globalAlpha = 1;
-  face([[a0, b1, 0], [a1, b1, 0], [a1, b1, h], [a0, b1, h]], shade(color, -0.3));
-  face([[a1, b0, 0], [a1, b1, 0], [a1, b1, h], [a1, b0, h]], shade(color, -0.12));
-  face([[a0, b0, h], [a1, b0, h], [a1, b1, h], [a0, b1, h]], color);
+  box(L, W, 0, h, color, shade(color, -0.3), shade(color, -0.12));
   // kabina z szybami
-  const s = 0.28;
-  const ca0 = axis === 'a' ? a0 + box[0] * s : a0 + 0.02;
-  const ca1 = axis === 'a' ? a1 - box[0] * s : a1 - 0.02;
-  const cb0 = axis === 'b' ? b0 + box[1] * s : b0 + 0.02;
-  const cb1 = axis === 'b' ? b1 - box[1] * s : b1 - 0.02;
-  const ch = h + 5;
-  face([[ca0, cb1, h], [ca1, cb1, h], [ca1, cb1, ch], [ca0, cb1, ch]], '#9fd3f2');
-  face([[ca1, cb0, h], [ca1, cb1, h], [ca1, cb1, ch], [ca1, cb0, ch]], '#bfe6ff');
-  face([[ca0, cb0, ch], [ca1, cb0, ch], [ca1, cb1, ch], [ca0, cb1, ch]], shade(color, 0.15));
+  box(L * 0.44, W - 0.04, h, h + 5, shade(color, 0.15), '#9fd3f2', '#bfe6ff');
   return { canvas, oy: 0 };
 }
 
@@ -867,6 +965,7 @@ export function proceduralSprites() {
   add('puff', paintPuff);
   for (let m = 0; m < 16; m++) {
     add('road_' + m, () => paintRoad(m));
+    if (m === 3 || m === 6 || m === 12 || m === 9) add('road_d' + m, () => paintRoadDiagonal(m));
     add('rail_' + m, () => paintRail(m, false));
     add('wire_' + m, () => paintWire(m));
   }
@@ -884,8 +983,7 @@ export function proceduralSprites() {
   add('tornado', paintTornado);
   for (let n = 1; n <= 4; n++) add('plate_' + n, () => paintPlate(n, '#cfcabd'));
   CAR_COLORS.forEach((col, k) => {
-    add('car_' + k + '_a', () => paintCar(col, 'a'));
-    add('car_' + k + '_b', () => paintCar(col, 'b'));
+    for (const dir of Object.keys(CAR_DIRS)) add('car_' + k + '_' + dir, () => paintCar(col, dir));
   });
   for (const name of BUILDING_SPRITE_NAMES) add(name, () => paintBuildingFallback(name));
   for (const name of TREE_SPRITE_NAMES) add(name, () => paintTreeFallback(name));

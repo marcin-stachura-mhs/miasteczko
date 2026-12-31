@@ -1,3 +1,4 @@
+import { isTurn, isDiagonalRoad } from './roadShape.js';
 import { TILE_W, TILE_H, NET, TERRAIN } from '../config/constants.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { zoneSprite } from '../config/zones.js';
@@ -61,6 +62,7 @@ export class Renderer {
     // dane zależne od stylu grafik (public/assets/classic/meta.json)
     this.meta = atlas.meta || {};
     this.styleOwn = atlas.styleOwn || {};
+    this.traffic.styleCurves = !this.styleOwn['road_3'];
     if (this.meta.runway) this.planes.runway = this.meta.runway;
     if (this.meta.planeScale) this.planes.scale = this.meta.planeScale;
     if (this.meta.trainSpacing) this.trains.spacing = this.meta.trainSpacing;
@@ -220,7 +222,9 @@ export class Renderer {
       out.push('xing_' + road);
       return out;
     }
-    if (road >= 0) out.push('road_' + road);
+    // ukośna droga ze schodków zakrętów (tylko grafiki rysowane kodem – styl z własnymi drogami ma swoje zakręty)
+    if (road >= 0 && !this.styleOwn['road_3'] && isTurn(road) && isDiagonalRoad(c, x, y)) out.push('road_d' + road);
+    else if (road >= 0) out.push('road_' + road);
     if (c.net[i] & NET.RAIL) out.push('rail_' + this.rotMask(c.netMask(x, y, NET.RAIL)));
     return out;
   }
