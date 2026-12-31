@@ -27,7 +27,7 @@ export class Dialogs {
     this.actions = actions;
     this.thumbs = thumbs;
     this.layer = el('div', 'modal-layer hidden', root);
-    this.bubble = el('div', 'bubble hidden', root);
+    this.bubble = el('div', 'panel bubble', root);
   }
 
   open(build, opts) {
@@ -306,12 +306,12 @@ export class Dialogs {
       parts.push(stars(c.landValue[i]));
     }
     if (this.game.settings.problems && (c.pollution[i] > 60 || c.crime[i] > 60)) {
-      if (c.pollution[i] > 60) parts.push('<span class="smog">☁</span>');
+      if (c.pollution[i] > 60) parts.push(icon('smoke', 22));
       if (c.crime[i] > 60) parts.push(icon('problems', 22));
     }
     const b = this.bubble;
     b.innerHTML = (thumb ? '<img src="' + this.thumbs(thumb) + '" alt="">' : '') + '<div class="row">' + parts.join('') + '</div>';
-    b.className = 'bubble';
+    b.classList.add('show');
     const w = this.root.clientWidth;
     b.style.left = Math.max(90, Math.min(w - 90, px)) + 'px';
     b.style.top = Math.max(80, py - 20) + 'px';
@@ -320,7 +320,7 @@ export class Dialogs {
   }
 
   hideBubble() {
-    this.bubble.className = 'bubble hidden';
+    this.bubble.classList.remove('show');
   }
 
   // ---------- kamienie milowe ----------

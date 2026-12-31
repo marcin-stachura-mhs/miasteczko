@@ -1,40 +1,284 @@
 {
-  "_comment": "Źródło prawdy dla grafik generowanych przez Codex. size = rozmiar podstawy w kaflach (NxN). plate=false -> obiekt bez podstawy (np. drzewo). Surowe obrazy: art/raw/<name>.png, przetworzone: public/assets/sprites/<name>.png (npm run sprites).",
+  "_comment": "Źródło prawdy dla grafik generowanych przez Codex. size = rozmiar podstawy w kaflach (NxN). plate=false -> obiekt bez podstawy (np. drzewo). Surowe obrazy: art/raw/<name>.png, przetworzone: public/assets/sprites/<name>.png (npm run sprites). tall=true -> wysoki szablon art/templates/size1_tall.png. Generowanie z szablonem izometrii: python3 tools/codex_gen.py --iso nazwa...",
   "style": "Cute, cheerful, full-colour isometric city-builder game sprite for kids. Pixel-art-inspired rendering with soft shading, crisp readable shapes, saturated but warm palette, light from the top-left. Classic 2:1 dimetric isometric projection (ground diamond twice as wide as tall), camera from the south. Front entrance faces the bottom-left. No text, no letters, no logos, no people, no UI. Fully transparent background (PNG alpha). Single object, centered.",
   "plateRule": "The object stands on a flat isometric diamond-shaped ground lot whose left and right corners touch the left and right edges of the object area and whose bottom corner is the lowest point of the image content. The lot is completely flat with NO visible thickness: no dirt/earth/stone side walls under it, no raised platform.",
   "sprites": [
-    {"name": "res1_a", "size": 1, "desc": "small cozy one-storey family house with red tiled roof, white walls, tiny garden with flowers and a little fence"},
-    {"name": "res1_b", "size": 1, "desc": "small one-storey cottage with blue roof, yellow walls, small hedge and flower bed"},
-    {"name": "res1_c", "size": 1, "desc": "small wooden cabin-style house with green roof, warm brown walls, a tiny tree and path"},
-    {"name": "res2_a", "size": 1, "desc": "two-storey family house with orange roof, balcony, garage door, small lawn"},
-    {"name": "res2_b", "size": 1, "desc": "pair of narrow colourful townhouses (pink and mint), two storeys, pitched roofs"},
-    {"name": "res3_a", "size": 1, "desc": "tall residential apartment block, 7 storeys, cream walls with many balconies and flower boxes, flat roof with a water tank; tall and slender, filling the lot"},
-    {"name": "res3_b", "size": 1, "desc": "tall modern apartment tower, 8 storeys, light blue and white facade, rooftop garden; tall and slender, filling the lot"},
-    {"name": "com1_a", "size": 1, "desc": "small corner bakery shop with striped awning (red-white), big shop window, cake sign without text"},
-    {"name": "com1_b", "size": 1, "desc": "small ice-cream shop with pastel pink walls, striped awning, giant ice-cream cone decoration on the roof"},
-    {"name": "com2_a", "size": 1, "desc": "three-storey shopping building with shop windows on ground floor, teal awnings, offices above"},
-    {"name": "com2_b", "size": 1, "desc": "small supermarket with large glass front, orange roof edge, shopping carts outside"},
-    {"name": "com3_a", "size": 1, "desc": "tall glass office skyscraper, 10 storeys, blue reflective glass, rooftop antenna; tall and slender, filling the lot"},
-    {"name": "com3_b", "size": 1, "desc": "tall stepped office tower with gold and white facade, 9 storeys, rooftop helipad; tall and slender, filling the lot"},
-    {"name": "ind1_a", "size": 1, "desc": "small workshop / warehouse with corrugated metal roof, roll-up door, wooden crates outside"},
-    {"name": "ind1_b", "size": 1, "desc": "small carpentry workshop with saw-tooth roof, stacked logs and planks"},
-    {"name": "ind2_a", "size": 1, "desc": "medium brick factory with saw-tooth roof and one tall chimney with a little white puff of steam"},
-    {"name": "ind2_b", "size": 1, "desc": "medium factory hall with yellow walls, two silver silos, conveyor belt"},
-    {"name": "ind3_a", "size": 1, "desc": "big industrial plant with large storage tanks, pipes and two chimneys, grey and orange colours"},
-    {"name": "tree_a", "size": 1, "plate": false, "desc": "single round leafy deciduous tree, bright green crown, brown trunk, standing directly on the ground (no lot, no grass patch)"},
-    {"name": "tree_b", "size": 1, "plate": false, "desc": "single tall dark green pine / spruce tree, standing directly on the ground (no lot, no grass patch)"},
-    {"name": "tree_c", "size": 1, "plate": false, "desc": "small cluster of two or three bushy trees, one with pink blossoms, standing directly on the ground (no lot, no grass patch)"},
-    {"name": "park", "size": 1, "desc": "small city park with a round fountain, bench, flower beds and one tree, green lawn lot"},
-    {"name": "police", "size": 2, "desc": "friendly police station building, blue and white, small blue siren light on roof, two police cars parked in front"},
-    {"name": "fire", "size": 2, "desc": "fire station with red walls, two big garage doors with red fire trucks, small bell tower"},
-    {"name": "school", "size": 2, "desc": "cheerful primary school, yellow walls, clock on the front, playground with slide and small football pitch on the lot"},
-    {"name": "hospital", "size": 2, "desc": "white hospital building with a red cross on the roof, ambulance in front, small garden"},
-    {"name": "playground", "size": 2, "desc": "big colourful playground: slide, swings, sandbox, merry-go-round, trees around, green lawn lot"},
-    {"name": "wind", "size": 1, "desc": "single tall white wind turbine with three blades on a small grassy lot"},
-    {"name": "solar", "size": 2, "desc": "solar power farm: rows of tilted blue solar panels on a grassy lot, small white control hut"},
-    {"name": "coal_plant", "size": 3, "desc": "coal power plant: brick boiler hall, two big cooling towers with white steam, coal pile, conveyor"},
-    {"name": "stadium", "size": 3, "desc": "small oval football stadium with green pitch visible, colourful seating stands, floodlight towers"},
-    {"name": "port", "size": 3, "desc": "harbour: concrete quay along the lower-right edge with water, two big cranes, stacked colourful shipping containers, a small cargo ship moored"},
-    {"name": "airport", "size": 4, "desc": "small airport: runway with markings across the lot, terminal building with glass front, control tower, one white airplane parked"}
+    {
+      "name": "res1_a",
+      "size": 1,
+      "desc": "small cozy one-storey family house with red tiled roof, white walls, tiny garden with flowers and a little fence"
+    },
+    {
+      "name": "res1_b",
+      "size": 1,
+      "desc": "small one-storey cottage with blue roof, yellow walls, small hedge and flower bed"
+    },
+    {
+      "name": "res1_c",
+      "size": 1,
+      "desc": "small wooden cabin-style house with green roof, warm brown walls, a tiny tree and path"
+    },
+    {
+      "name": "res2_a",
+      "size": 1,
+      "desc": "two-storey family house with orange roof, balcony, garage door, small lawn"
+    },
+    {
+      "name": "res2_b",
+      "size": 1,
+      "desc": "pair of narrow colourful townhouses (pink and mint), two storeys, pitched roofs"
+    },
+    {
+      "name": "res3_a",
+      "size": 1,
+      "desc": "tall residential apartment block, 7 storeys, cream walls with many balconies and flower boxes, flat roof with a water tank; tall and slender, filling the lot",
+      "tall": true
+    },
+    {
+      "name": "res3_b",
+      "size": 1,
+      "desc": "tall modern apartment tower, 8 storeys, light blue and white facade, rooftop garden; tall and slender, filling the lot",
+      "tall": true
+    },
+    {
+      "name": "com1_a",
+      "size": 1,
+      "desc": "small corner bakery shop with striped awning (red-white), big shop window, cake sign without text"
+    },
+    {
+      "name": "com1_b",
+      "size": 1,
+      "desc": "small ice-cream shop with pastel pink walls, striped awning, giant ice-cream cone decoration on the roof"
+    },
+    {
+      "name": "com2_a",
+      "size": 1,
+      "desc": "three-storey shopping building with shop windows on ground floor, teal awnings, offices above"
+    },
+    {
+      "name": "com2_b",
+      "size": 1,
+      "desc": "small supermarket with large glass front, orange roof edge, shopping carts outside"
+    },
+    {
+      "name": "com3_a",
+      "size": 1,
+      "desc": "tall glass office skyscraper, 10 storeys, blue reflective glass, rooftop antenna; tall and slender, filling the lot",
+      "tall": true
+    },
+    {
+      "name": "com3_b",
+      "size": 1,
+      "desc": "tall stepped office tower with gold and white facade, 9 storeys, rooftop helipad; tall and slender, filling the lot",
+      "tall": true
+    },
+    {
+      "name": "ind1_a",
+      "size": 1,
+      "desc": "small workshop / warehouse with corrugated metal roof, roll-up door, wooden crates outside"
+    },
+    {
+      "name": "ind1_b",
+      "size": 1,
+      "desc": "small carpentry workshop with saw-tooth roof, stacked logs and planks"
+    },
+    {
+      "name": "ind2_a",
+      "size": 1,
+      "desc": "medium brick factory with saw-tooth roof and one tall chimney with an empty open top (no smoke)"
+    },
+    {
+      "name": "ind2_b",
+      "size": 1,
+      "desc": "medium factory hall with yellow walls, two silver silos, conveyor belt"
+    },
+    {
+      "name": "ind3_a",
+      "size": 1,
+      "desc": "big industrial plant with large storage tanks, pipes and two tall chimneys with empty open tops (no smoke), grey and orange colours"
+    },
+    {
+      "name": "tree_a",
+      "size": 1,
+      "plate": false,
+      "desc": "single round leafy deciduous tree, bright green crown, brown trunk, standing directly on the ground (no lot, no grass patch)"
+    },
+    {
+      "name": "tree_b",
+      "size": 1,
+      "plate": false,
+      "desc": "single tall dark green pine / spruce tree, standing directly on the ground (no lot, no grass patch)"
+    },
+    {
+      "name": "tree_c",
+      "size": 1,
+      "plate": false,
+      "desc": "small cluster of two or three bushy trees, one with pink blossoms, standing directly on the ground (no lot, no grass patch)"
+    },
+    {
+      "name": "park",
+      "size": 1,
+      "desc": "small city park with a round fountain, bench, flower beds and one tree, green lawn lot"
+    },
+    {
+      "name": "police",
+      "size": 2,
+      "desc": "friendly police station building, blue and white, small blue siren light on roof, two police cars parked in front"
+    },
+    {
+      "name": "fire",
+      "size": 2,
+      "desc": "fire station with red walls, two big garage doors with red fire trucks, small bell tower"
+    },
+    {
+      "name": "school",
+      "size": 2,
+      "desc": "cheerful primary school, yellow walls, clock on the front, playground with slide and small football pitch on the lot"
+    },
+    {
+      "name": "hospital",
+      "size": 2,
+      "desc": "white hospital building with a red cross on the roof, ambulance in front, small garden"
+    },
+    {
+      "name": "playground",
+      "size": 2,
+      "desc": "big colourful playground: slide, swings, sandbox, merry-go-round, trees around, green lawn lot"
+    },
+    {
+      "name": "wind",
+      "size": 1,
+      "desc": "single tall white wind turbine with three blades on a small grassy lot",
+      "tall": true
+    },
+    {
+      "name": "solar",
+      "size": 2,
+      "desc": "solar power farm: rows of tilted blue solar panels on a grassy lot, small white control hut"
+    },
+    {
+      "name": "coal_plant",
+      "size": 3,
+      "desc": "coal power plant: brick boiler hall, two big cooling towers with EMPTY open tops (no steam), coal pile, conveyor"
+    },
+    {
+      "name": "stadium",
+      "size": 3,
+      "desc": "small oval football stadium with green pitch visible, colourful seating stands, floodlight towers"
+    },
+    {
+      "name": "port",
+      "size": 3,
+      "desc": "harbour: concrete quay along the lower-right edge with water, two big cranes, stacked colourful shipping containers, a small cargo ship moored"
+    },
+    {
+      "name": "airport",
+      "size": 4,
+      "desc": "small airport: runway with markings across the lot, terminal building with glass front, control tower, one white airplane parked"
+    },
+    {
+      "name": "res1_d",
+      "size": 1,
+      "desc": "tiny white Scandinavian wooden cottage with steep dark grey roof, red door, blue shutters, wooden porch"
+    },
+    {
+      "name": "res1_e",
+      "size": 1,
+      "desc": "small modern cube house with flat roof covered in solar panels, white and light wood walls, big glass window, tiny lawn"
+    },
+    {
+      "name": "res1_f",
+      "size": 1,
+      "desc": "round fairy-tale cottage with a cone-shaped purple roof, stone walls, round windows, mushroom-shaped garden lamps"
+    },
+    {
+      "name": "res2_c",
+      "size": 1,
+      "desc": "two-storey red brick house with white window frames, black gabled roof, bay window, bicycle in front"
+    },
+    {
+      "name": "res2_d",
+      "size": 1,
+      "desc": "two-storey mint-green beach house on short stilts with a wraparound balcony and a light blue roof"
+    },
+    {
+      "name": "res2_e",
+      "size": 1,
+      "desc": "L-shaped two-storey villa with terracotta roof, yellow walls, small round swimming pool on the lot"
+    },
+    {
+      "name": "res3_c",
+      "size": 1,
+      "desc": "tall red-brick apartment building, 6 storeys, with white balconies and a green rooftop terrace; fills the lot",
+      "tall": true
+    },
+    {
+      "name": "res3_d",
+      "size": 1,
+      "desc": "tall modern apartment tower with alternating orange and white horizontal balcony stripes, 9 storeys; fills the lot",
+      "tall": true
+    },
+    {
+      "name": "com1_c",
+      "size": 1,
+      "desc": "small flower shop with green awning, buckets of colourful flowers outside, little bench"
+    },
+    {
+      "name": "com1_d",
+      "size": 1,
+      "desc": "small diner / café with a big coffee cup sign on the roof (no text), checkered awning, outdoor tables with umbrellas"
+    },
+    {
+      "name": "com2_c",
+      "size": 1,
+      "desc": "three-storey toy store with a giant teddy bear decoration on the roof and colourful windows"
+    },
+    {
+      "name": "com2_d",
+      "size": 1,
+      "desc": "small cinema building with a marquee full of light bulbs (no text) and red velvet entrance"
+    },
+    {
+      "name": "com3_c",
+      "size": 1,
+      "desc": "tall round cylindrical office tower with green glass and a white spiral stripe, 10 storeys; fills the lot",
+      "tall": true
+    },
+    {
+      "name": "com3_d",
+      "size": 1,
+      "desc": "tall dark purple glass office skyscraper with a pointed golden spire on top, 11 storeys; fills the lot",
+      "tall": true
+    },
+    {
+      "name": "ind1_c",
+      "size": 1,
+      "desc": "small bakery-style workshop with a brick oven chimney (no smoke), flour sacks and a delivery van"
+    },
+    {
+      "name": "ind1_d",
+      "size": 1,
+      "desc": "small green-roofed recycling yard with colourful sorting containers and a forklift"
+    },
+    {
+      "name": "ind2_c",
+      "size": 1,
+      "desc": "medium blue factory hall with a curved roof, a big gear decoration on the facade and stacked pallets"
+    },
+    {
+      "name": "ind2_d",
+      "size": 1,
+      "desc": "medium food factory with white walls, red roof, a big fruit-crate pile and a small water tower"
+    },
+    {
+      "name": "ind3_b",
+      "size": 1,
+      "desc": "big chemical plant with white spherical tanks, green pipes and one tall chimney with an empty open top (no smoke)"
+    },
+    {
+      "name": "ind3_c",
+      "size": 1,
+      "desc": "big steel works with dark grey halls, orange cranes and glowing orange windows"
+    }
   ]
 }

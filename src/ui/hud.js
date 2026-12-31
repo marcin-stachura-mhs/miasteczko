@@ -5,9 +5,13 @@ import { BUILDING_BY_KEY } from '../config/buildings.js';
 import { TOOL_INFO } from '../config/help.js';
 
 /**
- * Stały interfejs na ekranie: górny pasek (pieniądze, mieszkańcy, rok, popyt, prędkość, menu),
- * dolny pasek narzędzi z kategoriami, przyciski cofnij/obróć oraz "metka" z kosztem przy palcu.
- * actions – funkcje z main.js (setTool, undo, rotate, setSpeed, openMenu, zoom).
+ * Stały interfejs. Wszystkie elementy to "panele" w jednym stylu (ui.css):
+ *  - górny pasek: pieniądze | mieszkańcy | popyt R/C/I | rok,  po prawej: prędkość + menu
+ *  - karta zadania pod górnym paskiem
+ *  - boczna grupa: kompas, obrót, zoom
+ *  - dolny dok: cofnij | kategorie;  nad nim wysuwana szuflada z narzędziami i opisem
+ *  - ✓/✗ przy podglądzie budowy, metka kosztu przy palcu, komunikaty (toast)
+ * actions – funkcje z main.js.
  */
 export class Hud {
   constructor(root, game, actions, thumbs) {
@@ -21,313 +25,328 @@ export class Hud {
     game.events.on('month', () => this.refresh());
     game.events.on('settings', () => {
       this.refresh();
-      this.renderSubbar();
+      this.renderDrawer();
     });
     game.events.on('toolPreview', (p) => this.showCost(p));
-    game.events.on('toolChanged', (id) => {
-      this.markTool(id);
-      this.showToolCard(id);
-    });
+    game.events.on('toolChanged', (id) => this.onToolChanged(id));
     game.events.on('pending', (p) => this.showPending(p));
   }
 
+  // ---------- budowa ----------
+
   build() {
-    const top = el('div', 'hud-top', this.root);
+    this.buildTopBar();
+    this.buildSide();
+    this.buildDock();
+    this.taskBox = el('div', 'panel task', this.root);
+    this.taskBox.addEventListener('click', () => this.taskBox.classList.toggle('collapsed'));
 
-    this.moneyPill = el('div', 'pill money', top);
-    this.moneyPill.innerHTML = icon('coin', 28) + '<span class="val"></span>';
-    this.moneyVal = this.moneyPill.querySelector('.val');
-
-    this.popPill = el('div', 'pill pop', top);
-    this.popPill.innerHTML = icon('person', 28) + '<span class="val"></span>';
-    this.popVal = this.popPill.querySelector('.val');
-
-    const rci = el('div', 'pill rci', top);
-    this.rciBars = ['zoneR', 'zoneC', 'zoneI'].map((name) => {
-      const col = el('div', 'rci-col', rci);
-      const track = el('div', 'rci-track', col);
-      const bar = el('div', 'rci-bar ' + name, track);
-      col.insertAdjacentHTML('beforeend', icon(name, 18));
-      return bar;
-    });
-
-    this.datePill = el('div', 'pill date', top);
-
-    const right = el('div', 'hud-right', this.root);
-    this.speedBtn = button(right, 'round', 'play', () => {
-      const next = (this.game.speed + 1) % 3;
-      this.actions.setSpeed(next);
-      this.refresh();
-    });
-    button(right, 'round', 'menu', () => this.actions.openMenu());
-
-    const side = el('div', 'hud-side', this.root);
-    this.compass = el('div', 'round compass', side);
-    this.compass.innerHTML =
-      '<svg width="46" height="46" viewBox="-23 -23 46 46"><ellipse rx="20" ry="11" fill="#e8f5e9" stroke="#9ccc65" stroke-width="2"/>' +
-      '<g class="needle"><path d="M0 -3 L18 0 L0 3 Z" fill="#e53935"/><path d="M0 -3 L-18 0 L0 3 Z" fill="#90a4ae"/></g>' +
-      '<text class="nlabel" font-size="9" font-weight="900" fill="#c62828" text-anchor="middle" dy="3">N</text>' +
-      '<text class="slabel" font-size="9" font-weight="900" fill="#455a64" text-anchor="middle" dy="3">S</text></svg>';
-    this.needle = this.compass.querySelector('.needle');
-    this.nLabel = this.compass.querySelector('.nlabel');
-    this.sLabel = this.compass.querySelector('.slabel');
-    button(side, 'round', 'rotL', () => this.actions.rotate(-1));
-    button(side, 'round', 'rotR', () => this.actions.rotate(1));
-    button(side, 'round small-hide', 'zoomIn', () => this.actions.zoom(1.25));
-    button(side, 'round small-hide', 'zoomOut', () => this.actions.zoom(0.8));
-
-    this.undoBtn = button(this.root, 'round undo', 'undo', () => this.actions.undo());
-
-    this.taskBox = el('div', 'task hidden', this.root);
-
-    const bottom = el('div', 'hud-bottom', this.root);
-    this.card = el('div', 'tool-card hidden', bottom);
-    this.subbar = el('div', 'toolbar sub hidden', bottom);
-    this.toolbar = el('div', 'toolbar main', bottom);
-    this.catButtons = {};
-    for (const cat of CATEGORIES) {
-      const b = button(this.toolbar, 'tool-btn', cat.icon, () => this.pickCategory(cat));
-      this.catButtons[cat.id] = b;
-    }
-
-    this.costTag = el('div', 'cost-tag hidden', this.root);
-    this.confirmBox = el('div', 'confirm hidden', this.root);
-    this.confirmNo = el('button', 'confirm-btn no', this.confirmBox);
-    this.confirmNo.innerHTML = icon('close', 52);
-    this.confirmInfo = el('div', 'confirm-info', this.confirmBox);
-    this.confirmYes = el('button', 'confirm-btn yes', this.confirmBox);
-    this.confirmYes.innerHTML = icon('check', 52);
-    this.confirmNo.addEventListener('click', () => this.actions.cancelBuild());
-    this.confirmYes.addEventListener('click', () => {
-      if (!this.confirmYes.classList.contains('disabled')) this.actions.confirmBuild();
-    });
-    this.toast = el('div', 'toast hidden', this.root);
+    this.costTag = el('div', 'panel cost-tag', this.root);
+    this.buildConfirm();
+    this.toast = el('div', 'panel toast', this.root);
     this.markTool('pan');
     this.refresh();
   }
 
+  buildTopBar() {
+    const bar = el('div', 'panel topbar', this.root);
+    this.money = el('div', 'seg money', bar);
+    this.pop = el('div', 'seg pop', bar);
+    this.pop.innerHTML = icon('person', 26) + '<b></b>';
+    const rci = el('div', 'seg rci', bar);
+    this.rciBars = ['zoneR', 'zoneC', 'zoneI'].map((name) => {
+      const col = el('div', 'rci-col', rci);
+      const track = el('div', 'rci-track', col);
+      const fill = el('div', 'rci-bar ' + name, track);
+      col.insertAdjacentHTML('beforeend', icon(name, 16));
+      return fill;
+    });
+    this.date = el('div', 'seg date', bar);
+
+    const right = el('div', 'panel topbar-right', this.root);
+    this.speedBtns = ['pause', 'play', 'fast'].map((name, s) => {
+      const b = el('button', 'btn speed-btn', right);
+      b.innerHTML = icon(name, 28);
+      b.addEventListener('click', () => {
+        // na telefonie widać tylko aktywny przycisk – stuknięcie przełącza dalej
+        const next = s === this.game.speed ? (s + 1) % 3 : s;
+        this.actions.setSpeed(next);
+        this.refresh();
+      });
+      return b;
+    });
+    el('i', 'divider', right);
+    btn(right, 'btn', 'menu', () => this.actions.openMenu());
+  }
+
+  buildSide() {
+    const side = el('div', 'panel side', this.root);
+    this.compass = el('div', 'btn compass', side);
+    this.compass.innerHTML =
+      '<svg width="40" height="40" viewBox="-20 -20 40 40"><ellipse rx="18" ry="10" fill="#eef7e6" stroke="#a5d6a7" stroke-width="2"/>' +
+      '<g class="needle"><path d="M0 -3 L15 0 L0 3 Z" fill="#e53935"/><path d="M0 -3 L-15 0 L0 3 Z" fill="#90a4ae"/><circle r="2.5" fill="#37474f"/></g>' +
+      '<text class="nlabel" font-size="9" font-weight="900" fill="#c62828" text-anchor="middle" dy="3">N</text>' +
+      '<text class="slabel" font-size="9" font-weight="900" fill="#546e7a" text-anchor="middle" dy="3">S</text></svg>';
+    this.needle = this.compass.querySelector('.needle');
+    this.nLabel = this.compass.querySelector('.nlabel');
+    this.sLabel = this.compass.querySelector('.slabel');
+    btn(side, 'btn', 'rotL', () => this.actions.rotate(-1));
+    btn(side, 'btn', 'rotR', () => this.actions.rotate(1));
+    el('i', 'divider h zoom-only', side);
+    btn(side, 'btn zoom-only', 'zoomIn', () => this.actions.zoom(1.25));
+    btn(side, 'btn zoom-only', 'zoomOut', () => this.actions.zoom(0.8));
+  }
+
+  buildDock() {
+    const bottom = el('div', 'bottom', this.root);
+    this.drawer = el('div', 'panel drawer', bottom);
+    const dock = el('div', 'panel dock', bottom);
+    this.undoBtn = btn(dock, 'btn dock-btn undo', 'undo', () => this.actions.undo());
+    el('i', 'divider', dock);
+    const cats = el('div', 'dock-cats', dock);
+    this.catButtons = {};
+    for (const cat of CATEGORIES) {
+      this.catButtons[cat.id] = btn(cats, 'btn dock-btn', cat.icon, () => this.pickCategory(cat));
+    }
+  }
+
+  buildConfirm() {
+    this.confirmBox = el('div', 'panel confirm', this.root);
+    this.confirmNo = el('button', 'confirm-btn no', this.confirmBox);
+    this.confirmNo.innerHTML = icon('close', 48);
+    this.confirmInfo = el('div', 'confirm-info', this.confirmBox);
+    this.confirmYes = el('button', 'confirm-btn yes', this.confirmBox);
+    this.confirmYes.innerHTML = icon('check', 48);
+    this.confirmNo.addEventListener('click', () => this.actions.cancelBuild());
+    this.confirmYes.addEventListener('click', () => {
+      if (!this.confirmYes.classList.contains('disabled')) this.actions.confirmBuild();
+    });
+  }
+
+  // ---------- kategorie i szuflada narzędzi ----------
+
   pickCategory(cat) {
     this.actions.click();
-    if (cat.tools.length === 1) {
+    if (cat.id === 'pan' || (this.category === cat && cat.tools.length > 1)) {
+      // rączka albo drugie stuknięcie w tę samą kategorię: chowamy szufladę
       this.category = null;
-      this.subbar.className = 'toolbar sub hidden';
-      this.actions.setTool(cat.tools[0]);
-      return;
-    }
-    if (this.category === cat) {
-      this.category = null;
-      this.subbar.className = 'toolbar sub hidden';
+      this.actions.setTool('pan');
       return;
     }
     this.category = cat;
-    this.renderSubbar();
-    // od razu wybierz pierwsze narzędzie kategorii, jeśli aktywne narzędzie jest spoza niej
     if (cat.tools.indexOf(this.toolId) < 0) this.actions.setTool(cat.tools[0]);
+    else this.renderDrawer();
   }
 
-  renderSubbar() {
+  onToolChanged(id) {
+    if (id === 'pan') this.category = null;
+    else if (!this.category || this.category.tools.indexOf(id) < 0) {
+      this.category = CATEGORIES.filter((c) => c.tools.indexOf(id) >= 0)[0] || null;
+    }
+    this.markTool(id);
+    this.renderDrawer();
+  }
+
+  renderDrawer() {
     const cat = this.category;
-    if (!cat) return;
-    this.subbar.innerHTML = '';
-    this.subbar.className = 'toolbar sub';
-    this.toolButtons = {};
-    for (const id of cat.tools) {
-      const t = TOOLS[id];
-      const b = el('button', 'tool-btn sub-btn', this.subbar);
-      if (t.icon.indexOf('sprite:') === 0) {
-        b.innerHTML = '<img src="' + this.thumbs(t.icon.slice(7)) + '" alt="">';
-      } else {
-        b.innerHTML = icon(t.icon, 34);
+    const d = this.drawer;
+    if (!cat) {
+      d.classList.remove('open');
+      this.toolButtons = null;
+      return;
+    }
+    d.innerHTML = '';
+    this.toolButtons = null;
+    if (cat.tools.length > 1) {
+      const row = el('div', 'drawer-tools', d);
+      this.toolButtons = {};
+      for (const id of cat.tools) {
+        const t = TOOLS[id];
+        const info = TOOL_INFO[id] || {};
+        const b = el('button', 'tool', row);
+        el('div', 'tool-pic', b).innerHTML = picture(t, this.thumbs, 36);
+        el('span', 'tool-label', b).textContent = info.short || info.name || '';
+        const price = toolPrice(t);
+        if (this.game.settings.budget && price) el('i', 'price', b).textContent = formatNumber(price);
+        b.addEventListener('click', () => {
+          this.actions.click();
+          this.actions.setTool(id);
+        });
+        this.toolButtons[id] = b;
       }
-      const price = toolPrice(t);
-      if (this.game.settings.budget && price) {
-        const p = el('span', 'price', b);
-        p.textContent = formatNumber(price);
-      }
-      b.addEventListener('click', () => {
-        this.actions.click();
-        this.actions.setTool(id);
-      });
-      this.toolButtons[id] = b;
+    }
+    const info = TOOL_INFO[this.toolId];
+    if (info) {
+      const line = el('div', 'drawer-info', d);
+      line.innerHTML =
+        '<div class="info-text"><b>' + info.name + '</b><span>' + info.desc + '</span>' +
+        chips(TOOLS[this.toolId], this.game.settings.budget) + '</div>';
+      const help = el('button', 'btn help-btn', line);
+      help.textContent = '?';
+      help.addEventListener('click', () => this.actions.openHelp(this.toolId));
     }
     this.markTool(this.toolId);
+    d.classList.add('open');
   }
 
   markTool(id) {
     this.toolId = id;
-    for (const cat of CATEGORIES) {
-      const active = cat.tools.indexOf(id) >= 0;
-      this.catButtons[cat.id].classList.toggle('active', active);
-    }
+    for (const cat of CATEGORIES) this.catButtons[cat.id].classList.toggle('active', cat.tools.indexOf(id) >= 0);
     if (this.toolButtons) {
       for (const k in this.toolButtons) this.toolButtons[k].classList.toggle('active', k === id);
     }
   }
 
+  // ---------- górny pasek ----------
+
   refresh() {
     const g = this.game;
     if (!g.city) return;
     if (g.settings.budget) {
-      this.moneyPill.innerHTML = icon('coin', 28) + '<span class="val"></span>';
-      this.moneyPill.querySelector('.val').textContent = formatNumber(g.money);
-      this.moneyPill.classList.toggle('negative', g.money < 0);
+      this.money.innerHTML = icon('coin', 26) + '<b>' + formatNumber(g.money) + '</b>';
+      this.money.classList.toggle('negative', g.money < 0);
     } else {
-      this.moneyPill.innerHTML = icon('coin', 28) + icon('infinity', 30);
-      this.moneyPill.classList.remove('negative');
+      this.money.innerHTML = icon('coin', 26) + icon('infinity', 28);
+      this.money.classList.remove('negative');
     }
-    this.popVal.textContent = formatNumber(g.population());
-    this.datePill.innerHTML = '<span class="year">Rok ' + g.year + '</span><span class="months">' + monthDots(g.month) + '</span>';
+    this.pop.querySelector('b').textContent = formatNumber(g.population());
+    this.date.innerHTML = monthRing(g.month) + '<b>' + g.year + '</b>';
     const d = g.demand || { R: 0, C: 0, I: 0 };
     [d.R, d.C, d.I].forEach((v, k) => {
-      this.rciBars[k].style.height = Math.round(Math.max(0, v) * 100) + '%';
+      this.rciBars[k].style.height = Math.round(Math.max(0.06, v) * 100) + '%';
     });
-    this.speedBtn.innerHTML = icon(['pause', 'play', 'fast'][g.speed], 34);
+    this.speedBtns.forEach((b, s) => b.classList.toggle('active', s === g.speed));
     this.undoBtn.classList.toggle('disabled', !g.editor.canUndo());
   }
+
+  // ---------- koszt, potwierdzenie, komunikaty ----------
 
   showCost(p) {
     const tag = this.costTag;
     if (!p || (!p.cost && p.ok)) {
-      tag.className = 'cost-tag hidden';
+      tag.classList.remove('show');
       return;
     }
-    tag.className = 'cost-tag' + (p.ok ? '' : ' bad');
     let html;
-    if (!p.ok && p.reason === 'water') html = icon('water', 26) + icon('close', 22);
-    else if (!p.ok && !p.afford) html = icon('coin', 24) + icon('close', 22);
-    else if (!p.ok) html = icon('close', 26);
-    else if (this.game.settings.budget) html = icon('coin', 22) + '<span>' + formatNumber(p.cost) + '</span>';
+    if (!p.ok && p.reason === 'water') html = icon('water', 24) + icon('close', 22);
+    else if (!p.ok && p.reason === 'bridge') html = icon('road', 22) + icon('close', 22);
+    else if (!p.ok && !p.afford) html = icon('coin', 22) + icon('close', 22);
+    else if (!p.ok) html = icon('close', 24);
+    else if (this.game.settings.budget) html = icon('coin', 22) + '<b>' + formatNumber(p.cost) + '</b>';
     else html = icon('check', 24);
     tag.innerHTML = html;
-    // nad palcem, żeby go nie zasłaniał
+    tag.classList.toggle('bad', !p.ok);
+    tag.classList.add('show');
     tag.style.left = p.px + 'px';
-    tag.style.top = p.py - 70 + 'px';
+    tag.style.top = p.py - 74 + 'px';
+  }
+
+  showPending(p) {
+    this.pendingInfo = p;
+    if (!p) {
+      this.confirmBox.classList.remove('show');
+      return;
+    }
+    this.confirmYes.classList.toggle('disabled', !p.ok);
+    let info = '';
+    if (!p.ok && p.reason === 'water') info = icon('water', 26);
+    else if (!p.ok && p.reason === 'bridge') info = icon('water', 24) + icon('road', 22);
+    else if (!p.afford) info = icon('coin', 24);
+    else if (this.game.settings.budget && p.cost) info = icon('coin', 20) + '<b>' + formatNumber(p.cost) + '</b>';
+    this.confirmInfo.innerHTML = info;
+    this.confirmInfo.style.display = info ? '' : 'none';
+    this.confirmBox.classList.add('show');
+  }
+
+  // co klatkę: przyciski ✓/✗ podążają za podglądem przy przesuwaniu mapy
+  positionConfirm(x, y) {
+    if (!this.pendingInfo) return;
+    const w = this.root.clientWidth;
+    const h = this.root.clientHeight;
+    const bw = this.confirmBox.offsetWidth || 150;
+    const left = Math.max(8, Math.min(w - bw - 8, x - bw / 2));
+    const top = Math.max(70, Math.min(h - 230, y - 120));
+    this.confirmBox.style.left = left + 'px';
+    this.confirmBox.style.top = top + 'px';
   }
 
   showToast(html, onTap, ms) {
     const t = this.toast;
     t.innerHTML = html;
-    t.className = 'toast';
+    t.classList.add('show');
     t.onclick = () => {
-      t.className = 'toast hidden';
+      t.classList.remove('show');
       if (onTap) onTap();
     };
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => (t.className = 'toast hidden'), ms || 4000);
+    this.toastTimer = setTimeout(() => t.classList.remove('show'), ms || 4000);
+  }
+
+  // ---------- zadania ----------
+
+  showTask(task, index, total) {
+    const box = this.taskBox;
+    box.classList.remove('done');
+    if (!task) {
+      box.classList.remove('show');
+      return;
+    }
+    box.innerHTML =
+      '<div class="task-star">' + icon('star', 24) + '<small>' + index + '/' + total + '</small></div>' +
+      '<div class="task-body">' + icon(task.icon, 26) + '<span>' + task.text + '</span></div>';
+    if (task.hint) {
+      const b = el('button', 'btn task-hint', box);
+      b.innerHTML = icon('eye', 24);
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.pulseCategory(task.hint);
+      });
+    }
+    box.classList.add('show');
+  }
+
+  taskDone() {
+    this.taskBox.classList.add('done');
+  }
+
+  pulseCategory(catId) {
+    const b = this.catButtons[catId];
+    if (!b) return;
+    b.classList.remove('pulse');
+    void b.offsetWidth; // restart animacji
+    b.classList.add('pulse');
+    setTimeout(() => b.classList.remove('pulse'), 3000);
+    const cat = CATEGORIES.filter((c) => c.id === catId)[0];
+    if (cat && this.category !== cat) this.pickCategory(cat);
+  }
+
+  // ---------- kompas ----------
+
+  // kierunek północy na ekranie (wektor) -> obrót igły
+  setCompass(dx, dy) {
+    const ang = Math.atan2(dy, dx);
+    const key = Math.round(ang * 100);
+    if (key === this.compassKey) return;
+    this.compassKey = key;
+    this.needle.setAttribute('transform', 'rotate(' + (ang * 180) / Math.PI + ')');
+    this.nLabel.setAttribute('x', (Math.cos(ang) * 12).toFixed(1));
+    this.nLabel.setAttribute('y', (Math.sin(ang) * 8).toFixed(1));
+    this.sLabel.setAttribute('x', (-Math.cos(ang) * 12).toFixed(1));
+    this.sLabel.setAttribute('y', (-Math.sin(ang) * 8).toFixed(1));
   }
 }
 
-// ---------- karta narzędzia, potwierdzanie, zadania, kompas ----------
+// ---------- pomocnicze ----------
 
-Hud.prototype.showToolCard = function (id) {
-  const info = TOOL_INFO[id];
-  const t = TOOLS[id];
-  if (!info || id === 'pan') {
-    this.card.className = 'tool-card hidden';
-    return;
-  }
-  const pic = t.icon.indexOf('sprite:') === 0 ? '<img src="' + this.thumbs(t.icon.slice(7)) + '" alt="">' : icon(t.icon, 44);
-  const chips = [];
-  const def = t.building ? BUILDING_BY_KEY[t.building] : null;
-  if (this.game.settings.budget) {
-    const price = toolPrice(t);
-    if (price) chips.push(icon('coin', 18) + formatNumber(price));
-  }
-  if (def && def.supply) chips.push(icon('power', 18) + '+' + def.supply);
-  if (def && def.pollution > 0) chips.push('<span class="smog">☁</span>');
-  if (t.id === 'zoneI') chips.push('<span class="smog">☁</span>');
-  this.card.innerHTML =
-    '<div class="card-pic">' + pic + '</div><div class="card-text"><b>' + info.name + '</b><span>' + info.desc + '</span>' +
-    (chips.length ? '<div class="chips">' + chips.map((c) => '<i>' + c + '</i>').join('') + '</div>' : '') +
-    '</div>';
-  const help = el('button', 'card-help', this.card);
-  help.textContent = '?';
-  help.addEventListener('click', () => this.actions.openHelp(id));
-  this.card.className = 'tool-card';
-};
-
-Hud.prototype.showPending = function (p) {
-  this.pendingInfo = p;
-  if (!p) {
-    this.confirmBox.className = 'confirm hidden';
-    return;
-  }
-  this.confirmBox.className = 'confirm';
-  this.confirmYes.classList.toggle('disabled', !p.ok);
-  let info = '';
-  if (!p.ok && p.reason === 'water') info = icon('water', 26);
-  else if (!p.ok && p.reason === 'bridge') info = icon('water', 26) + icon('road', 22);
-  else if (!p.afford) info = icon('coin', 24);
-  else if (this.game.settings.budget && p.cost) info = icon('coin', 20) + '<span>' + formatNumber(p.cost) + '</span>';
-  this.confirmInfo.innerHTML = info;
-  this.confirmInfo.style.display = info ? '' : 'none';
-};
-
-// wywoływane co klatkę: przyciski ✓/✗ podążają za podglądem przy przesuwaniu mapy
-Hud.prototype.positionConfirm = function (x, y) {
-  if (!this.pendingInfo) return;
-  const w = this.root.clientWidth;
-  const h = this.root.clientHeight;
-  const bw = this.confirmBox.offsetWidth || 160;
-  const left = Math.max(8, Math.min(w - bw - 8, x - bw / 2));
-  const top = Math.max(70, Math.min(h - 200, y - 110));
-  this.confirmBox.style.left = left + 'px';
-  this.confirmBox.style.top = top + 'px';
-};
-
-Hud.prototype.showTask = function (task, index, total) {
-  if (!task) {
-    this.taskBox.className = 'task hidden';
-    return;
-  }
-  this.taskBox.className = 'task';
-  this.taskBox.innerHTML =
-    '<div class="task-star">' + icon('star', 26) + '<small>' + index + '/' + total + '</small></div>' +
-    '<div class="task-icon">' + icon(task.icon, 30) + '</div><div class="task-text">' + task.text + '</div>';
-  if (task.hint) {
-    const b = el('button', 'task-hint', this.taskBox);
-    b.innerHTML = icon('eye', 26);
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.pulseCategory(task.hint);
-    });
-  }
-};
-
-Hud.prototype.taskDone = function () {
-  this.taskBox.classList.add('done');
-};
-
-Hud.prototype.pulseCategory = function (catId) {
-  const b = this.catButtons[catId];
-  if (!b) return;
-  b.classList.remove('pulse');
-  void b.offsetWidth;
-  b.classList.add('pulse');
-  setTimeout(() => b.classList.remove('pulse'), 3000);
-  const cat = CATEGORIES.filter((c) => c.id === catId)[0];
-  if (cat && cat.tools.length > 1 && this.category !== cat) this.pickCategory(cat);
-};
-
-// kierunek północy na ekranie (wektor) -> obrót igły kompasu
-Hud.prototype.setCompass = function (dx, dy) {
-  const ang = Math.atan2(dy, dx);
-  const key = Math.round(ang * 100);
-  if (key === this.compassKey) return;
-  this.compassKey = key;
-  const deg = (ang * 180) / Math.PI;
-  this.needle.setAttribute('transform', 'rotate(' + deg + ')');
-  this.nLabel.setAttribute('x', (Math.cos(ang) * 14).toFixed(1));
-  this.nLabel.setAttribute('y', (Math.sin(ang) * 9).toFixed(1));
-  this.sLabel.setAttribute('x', (-Math.cos(ang) * 14).toFixed(1));
-  this.sLabel.setAttribute('y', (-Math.sin(ang) * 9).toFixed(1));
-};
-
-function button(parent, cls, iconName, onClick) {
+function btn(parent, cls, iconName, onClick) {
   const b = el('button', cls, parent);
-  b.innerHTML = icon(iconName, 34);
+  b.innerHTML = icon(iconName, 30);
   b.addEventListener('click', onClick);
   return b;
+}
+
+function picture(t, thumbs, size) {
+  return t.icon.indexOf('sprite:') === 0 ? '<img src="' + thumbs(t.icon.slice(7)) + '" alt="">' : icon(t.icon, size);
 }
 
 function toolPrice(t) {
@@ -341,8 +360,27 @@ function toolPrice(t) {
   return 0;
 }
 
-function monthDots(m) {
-  let s = '';
-  for (let k = 0; k < 12; k++) s += '<i class="' + (k <= m ? 'on' : '') + '"></i>';
-  return s;
+function chips(t, budget) {
+  const list = [];
+  const def = t.building ? BUILDING_BY_KEY[t.building] : null;
+  if (budget) {
+    const price = toolPrice(t);
+    if (price) list.push(icon('coin', 16) + formatNumber(price));
+  }
+  if (def && def.supply) list.push(icon('power', 16) + '+' + def.supply);
+  if ((def && def.pollution > 0) || t.id === 'zoneI') list.push(icon('smoke', 18));
+  return list.length ? '<div class="chips">' + list.map((c) => '<i>' + c + '</i>').join('') + '</div>' : '';
+}
+
+// pierścień postępu roku (12 miesięcy)
+function monthRing(m) {
+  const r = 10;
+  const len = 2 * Math.PI * r;
+  const done = ((m + 1) / 12) * len;
+  return (
+    '<svg width="26" height="26" viewBox="0 0 26 26" class="ring"><circle cx="13" cy="13" r="' + r +
+    '" fill="none" stroke="#e3e8ec" stroke-width="4"/><circle cx="13" cy="13" r="' + r +
+    '" fill="none" stroke="#66bb6a" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + done.toFixed(1) + ' ' + len.toFixed(1) +
+    '" transform="rotate(-90 13 13)"/></svg>'
+  );
 }

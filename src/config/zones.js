@@ -1,8 +1,21 @@
 // Rozwój stref: poziom 1..3, każdy poziom ma kilka wariantów grafiki.
+// Brakujące grafiki renderer zastępuje pierwszym wariantem poziomu (zob. Renderer.zoneSpriteName).
 export const ZONE_SPRITES = {
-  1: [['res1_a', 'res1_b', 'res1_c'], ['res2_a', 'res2_b'], ['res3_a', 'res3_b']],
-  2: [['com1_a', 'com1_b'], ['com2_a', 'com2_b'], ['com3_a', 'com3_b']],
-  3: [['ind1_a', 'ind1_b'], ['ind2_a', 'ind2_b'], ['ind3_a']],
+  1: [
+    ['res1_a', 'res1_b', 'res1_c', 'res1_d', 'res1_e', 'res1_f'],
+    ['res2_a', 'res2_b', 'res2_c', 'res2_d', 'res2_e'],
+    ['res3_a', 'res3_b', 'res3_c', 'res3_d'],
+  ],
+  2: [
+    ['com1_a', 'com1_b', 'com1_c', 'com1_d'],
+    ['com2_a', 'com2_b', 'com2_c', 'com2_d'],
+    ['com3_a', 'com3_b', 'com3_c', 'com3_d'],
+  ],
+  3: [
+    ['ind1_a', 'ind1_b', 'ind1_c', 'ind1_d'],
+    ['ind2_a', 'ind2_b', 'ind2_c', 'ind2_d'],
+    ['ind3_a', 'ind3_b', 'ind3_c'],
+  ],
 };
 
 // Mieszkańcy (R) albo miejsca pracy (C, I) na poziom rozwoju.

@@ -17,6 +17,7 @@ export const TOOL_INFO = {
   },
   rail: { name: 'Tory', desc: 'Kolej daje dojazd tak jak droga.', help: ['Most kolejowy też musi być prosty.'] },
   wire: {
+    short: 'Prąd',
     name: 'Linia prądu',
     desc: 'Prowadzi prąd z elektrowni przez pusty teren.',
     help: ['Drogi, domy i inne budynki same przekazują prąd dalej.', 'Linię potrzebujesz tylko tam, gdzie nic nie ma.'],
@@ -41,23 +42,24 @@ export const TOOL_INFO = {
     help: ['Dym sprawia, że okolica jest mniej ładna i domy nie rosną.'],
   },
   wind: { name: 'Wiatrak', desc: 'Mała elektrownia. Nie dymi.', help: ['Wystarczy na kilka domów.'] },
-  solar: { name: 'Panele słoneczne', desc: 'Czysty prąd ze słońca.', help: ['Wystarczy na małe osiedle.'] },
+  solar: { short: 'Słońce', name: 'Panele słoneczne', desc: 'Czysty prąd ze słońca.', help: ['Wystarczy na małe osiedle.'] },
   coal: {
+    short: 'Węgiel',
     name: 'Elektrownia węglowa',
     desc: 'Bardzo dużo prądu, ale też dużo dymu.',
     help: ['Postaw ją daleko od domów i połącz z miastem drogą albo linią prądu.'],
   },
   police: { name: 'Policja', desc: 'Pilnuje porządku w okolicy (duże koło).', help: ['Działa, gdy ma prąd.'] },
-  fire: { name: 'Straż pożarna', desc: 'Szybko gasi pożary w okolicy.', help: ['Działa, gdy ma prąd.'] },
+  fire: { short: 'Straż', name: 'Straż pożarna', desc: 'Szybko gasi pożary w okolicy.', help: ['Działa, gdy ma prąd.'] },
   school: {
     name: 'Szkoła',
     desc: 'Okolica staje się ładniejsza. Domy rosną w bloki.',
     help: ['Szkoła podnosi wartość terenu w dużym promieniu.'],
   },
-  hospital: { name: 'Szpital', desc: 'Ludzie chętniej mieszkają w pobliżu.', help: [] },
+  hospital: { short: 'Szpital', name: 'Szpital', desc: 'Ludzie chętniej mieszkają w pobliżu.', help: [] },
   tree: { name: 'Drzewa', desc: 'Czyszczą powietrze i upiększają okolicę.', help: ['Zaznacz prostokąt, a posadzisz las.'] },
   park: { name: 'Park', desc: 'Upiększa okolicę. Domy w pobliżu rosną.', help: [] },
-  playground: { name: 'Plac zabaw', desc: 'Dzieci go uwielbiają! Okolica staje się ładniejsza.', help: [] },
+  playground: { short: 'Plac zabaw', name: 'Plac zabaw', desc: 'Dzieci go uwielbiają! Okolica staje się ładniejsza.', help: [] },
   water: {
     name: 'Staw',
     desc: 'Wykop wodę. Domy nad wodą są więcej warte.',
@@ -66,7 +68,7 @@ export const TOOL_INFO = {
   stadium: { name: 'Stadion', desc: 'Duże miasto potrzebuje stadionu, żeby rosnąć.', help: ['Bez niego miasto zatrzyma się na ok. 2500 mieszkańców.'] },
   port: { name: 'Port', desc: 'Stawiaj nad wodą. Pomaga rosnąć fabrykom.', help: ['Musi dotykać wody.'] },
   airport: { name: 'Lotnisko', desc: 'Pomaga rosnąć sklepom i biurom.', help: [] },
-  bulldoze: { name: 'Spychacz', desc: 'Usuwa to, co zaznaczysz. Zasypuje wodę.', help: ['Pomyłkę cofniesz fioletową strzałką.'] },
+  bulldoze: { short: 'Spychacz', name: 'Spychacz', desc: 'Usuwa to, co zaznaczysz. Zasypuje wodę.', help: ['Pomyłkę cofniesz fioletową strzałką.'] },
 };
 
 // Ogólny poradnik "Jak grać" (okno pomocy).

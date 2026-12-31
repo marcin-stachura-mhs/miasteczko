@@ -116,7 +116,7 @@ export class Renderer {
           objs.push(ob);
           if (def.supply) this.addEmitters(ob);
         } else if (c.zone[i] && c.level[i] && c.anchor[i] < 0) {
-          const ob = this.cellObject(zoneSprite(c.zone[i], c.level[i], c.variant[i]), rx, ry, hash2(x, y) & 1);
+          const ob = this.cellObject(this.zoneSpriteName(c.zone[i], c.level[i], c.variant[i]), rx, ry, hash2(x, y) & 1);
           objs.push(ob);
           if (c.powered[i]) this.addEmitters(ob);
         } else if (c.tree[i] && !net) {
@@ -182,6 +182,12 @@ export class Renderer {
     if (c.net[i] & NET.ROAD) out.push('road_' + this.rotMask(c.netMask(x, y, NET.ROAD)));
     if (c.net[i] & NET.RAIL) out.push('rail_' + this.rotMask(c.netMask(x, y, NET.RAIL)));
     return out;
+  }
+
+  // wariant bez grafiki w atlasie -> pierwszy wariant poziomu (który zawsze ma zapasową wersję)
+  zoneSpriteName(zone, level, variant) {
+    const name = zoneSprite(zone, level, variant);
+    return this.sprites[name] ? name : zoneSprite(zone, level, 0);
   }
 
   addEmitters(ob) {
@@ -399,16 +405,16 @@ export class Renderer {
       o.sprite(fire, (rx - ry) * HW - HW, (rx + ry) * HH - fire.oy, fire.w, fire.h);
     }
 
-    // ikony problemów (mrugają)
-    if (Math.floor(this.time * 2) % 2 === 0) {
-      for (const wv of this.warnings) {
-        const x = wv.i % c.w;
-        const y = (wv.i - x) / c.w;
-        const s = S[wv.icon];
-        const p = cam.worldToScreen(x + wv.size / 2, y + wv.size / 2);
-        const size = 18;
-        o.sprite(s, p[0] - size / 2, p[1] - wv.h - size, size, size);
-      }
+    // ikony problemów: spokojnie unoszą się i pulsują (bez migania)
+    for (const wv of this.warnings) {
+      const x = wv.i % c.w;
+      const y = (wv.i - x) / c.w;
+      const s = S[wv.icon];
+      const p = cam.worldToScreen(x + wv.ox, y + wv.oy);
+      const t = this.time * 3 + wv.phase;
+      const size = 20 + Math.sin(t) * 1.5;
+      const bob = Math.sin(t * 0.8) * 3;
+      o.sprite(s, p[0] - size / 2, p[1] - wv.h - size + bob, size, size);
     }
 
     // tornado
@@ -465,30 +471,75 @@ export class Renderer {
     }
   }
 
-  /** Lista ostrzeżeń (brak prądu / dojazdu) – liczona raz na miesiąc. */
+  /**
+   * Ostrzeżenia (brak prądu / dojazdu) liczone raz na miesiąc. Sąsiadujące pola strefy z tym samym
+   * problemem tworzą obszar – nad obszarem pokazujemy JEDNĄ ikonę (zamiast lasu migających ikonek).
+   */
   updateWarnings() {
     const c = this.game.city;
-    const list = [];
     const n = c.w * c.h;
-    for (let i = 0; i < n && list.length < 300; i++) {
+    const kind = new Uint8Array(n); // 1 = brak prądu, 2 = brak drogi
+    const list = [];
+    for (let i = 0; i < n; i++) {
       if (c.zone[i] && c.anchor[i] < 0) {
-        if (!c.powered[i] && (c.level[i] > 0 || c.access[i])) list.push(this.warning(i, 'icon_power', 1));
-        else if (!c.access[i]) list.push(this.warning(i, 'icon_road', 1));
+        if (!c.powered[i] && (c.level[i] > 0 || c.access[i])) kind[i] = 1;
+        else if (!c.access[i]) kind[i] = 2;
       } else if (c.bld[i]) {
         const def = BUILDINGS[c.bld[i]];
-        if (def.use && !c.powered[i]) list.push(this.warning(i, 'icon_power', def.size));
+        if (def.use && !c.powered[i]) list.push(this.warning(i, 'icon_power', def.size, def.size / 2, def.size / 2));
       }
+    }
+    const seen = new Uint8Array(n);
+    const queue = new Int32Array(n);
+    for (let start = 0; start < n && list.length < 80; start++) {
+      if (!kind[start] || seen[start]) continue;
+      const k = kind[start];
+      let head = 0;
+      let tail = 0;
+      queue[tail++] = start;
+      seen[start] = 1;
+      let sx = 0;
+      let sy = 0;
+      while (head < tail) {
+        const i = queue[head++];
+        const x = i % c.w;
+        const y = (i - x) / c.w;
+        sx += x;
+        sy += y;
+        const nb = [x > 0 ? i - 1 : -1, x < c.w - 1 ? i + 1 : -1, y > 0 ? i - c.w : -1, y < c.h - 1 ? i + c.w : -1];
+        for (const j of nb) {
+          if (j >= 0 && !seen[j] && kind[j] === k) {
+            seen[j] = 1;
+            queue[tail++] = j;
+          }
+        }
+      }
+      // ikona nad polem obszaru najbliższym jego środka
+      const mx = sx / tail;
+      const my = sy / tail;
+      let best = start;
+      let bestD = 1e9;
+      for (let q = 0; q < tail; q++) {
+        const i = queue[q];
+        const x = i % c.w;
+        const d = (x - mx) * (x - mx) + ((i - x) / c.w - my) * ((i - x) / c.w - my);
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+      list.push(this.warning(best, k === 1 ? 'icon_power' : 'icon_road', 1, 0.5, 0.5));
     }
     this.warnings = list;
   }
 
-  warning(i, icon, size) {
+  warning(i, icon, size, ox, oy) {
     const c = this.game.city;
-    let h = 10;
-    if (size > 1) h = 40;
-    else if (c.level[i] >= 3) h = 70;
-    else if (c.level[i] > 0) h = 26;
-    return { i, icon, size, h };
+    let h = 12;
+    if (size > 1) h = 44;
+    else if (c.level[i] >= 3) h = 80;
+    else if (c.level[i] > 0) h = 30;
+    return { i, icon, h, ox, oy, phase: (i % 7) * 0.9 };
   }
 }
 

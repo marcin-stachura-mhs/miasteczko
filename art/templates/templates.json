@@ -1,0 +1,56 @@
+{
+  "size1": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "diamondWidth": 760,
+    "bottomY": 990,
+    "boxHeight": 300
+  },
+  "size1_tall": {
+    "canvas": [
+      1024,
+      1536
+    ],
+    "diamondWidth": 640,
+    "bottomY": 1500,
+    "boxHeight": 900
+  },
+  "size2": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "diamondWidth": 900,
+    "bottomY": 1000,
+    "boxHeight": 260
+  },
+  "size3": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "diamondWidth": 960,
+    "bottomY": 1005,
+    "boxHeight": 220
+  },
+  "size4": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "diamondWidth": 980,
+    "bottomY": 1010,
+    "boxHeight": 140
+  },
+  "tree": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "diamondWidth": 520,
+    "bottomY": 960,
+    "boxHeight": 0
+  }
+}

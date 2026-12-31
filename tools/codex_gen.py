@@ -7,7 +7,11 @@ Użycie:
   python3 tools/codex_gen.py --fix res1_a "dach ma być niebieski"
       # poprawka istniejącej grafiki: Codex dostaje obecny plik art/raw/res1_a.png jako referencję
 
-Zawsze dołączany jest art/reference/style_ref.png jako wzorzec stylu.
+  python3 tools/codex_gen.py --iso res1_a ...      # rysowanie NA szablonie izometrii (art/templates)
+      # Codex dostaje: szablon z liniami perspektywy + obecną grafikę (art/raw) jako wzór treści.
+      # Wynik trafia do art/raw_iso/<nazwa>.png (process_sprites.py woli raw_iso od raw).
+
+Zawsze dołączany jest art/reference/style_ref.png jako wzorzec stylu (poza trybem --iso).
 """
 import json
 import os
@@ -17,6 +21,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art")
 RAW = os.path.join(ART, "raw")
+RAW_ISO = os.path.join(ART, "raw_iso")
+TEMPLATES = os.path.join(ART, "templates")
 STYLE_REF = os.path.join(ART, "reference", "style_ref.png")
 
 
@@ -33,12 +39,56 @@ def sprite_line(s, spec):
     return f"- {s['name']}.png — {s['desc']}. {lot}"
 
 
-def run_codex(prompt, images):
+def template_for(s):
+    if not s.get("plate", True):
+        return "tree"
+    if s["size"] == 1 and s.get("tall"):
+        return "size1_tall"
+    return "size%d" % s["size"]
+
+
+ISO_RULES = """GEOMETRY – the most important part, follow it exactly:
+- Strict 2:1 dimetric isometric projection, orthographic: NO perspective, NO vanishing points, parallel edges stay parallel, every vertical edge is perfectly vertical.
+- The thick magenta diamond in the first image is the exact footprint of the object. Its ground lot fills that diamond exactly: the lot's left, right, top and bottom corners lie on the diamond's corners. The lot is perfectly flat with no thickness.
+- Walls rise vertically along the magenta vertical lines. All horizontal edges (walls, roof eaves, ridges, windows, doors, fences) follow the thin magenta guide lines: slope 1:2 (26.565 degrees), in both directions. The left and the right wall are seen at exactly the same angle – the camera looks along the diagonal of the diamond.
+- The thin magenta box shows how a box of that height looks in this projection; the object may be lower or taller than the box.
+- Keep the canvas size and the position/scale of the diamond unchanged.
+OUTPUT: remove every magenta line from the result, fully transparent background (real alpha), nothing outside the object."""
+
+
+def generate_iso(names):
+    spec = load_spec()
+    by_name = {s["name"]: s for s in spec["sprites"]}
+    os.makedirs(RAW_ISO, exist_ok=True)
+    code = 0
+    for n in names:
+        s = by_name[n]
+        tpl = os.path.join(TEMPLATES, template_for(s) + ".png")
+        current = os.path.join(RAW, n + ".png")
+        images = [tpl] + ([current] if os.path.exists(current) else [])
+        tree = not s.get("plate", True)
+        prompt = (
+            "Use your built-in image generation tool to create ONE game sprite by drawing it ON the first attached image "
+            "(an isometric construction template with magenta guide lines).\n\n"
+            + ISO_RULES
+            + ("\nThis is a tree: no ground lot; the trunk stands on the centre of the diamond and follows the vertical magenta axis; "
+               "the crown may be wider than the diamond." if tree else "")
+            + f"\n\nCONTENT: {s['desc']}. No smoke, steam or clouds anywhere (the game animates smoke itself)."
+            + ("\nThe second attached image is the current version of this sprite: keep its design, colours and details, "
+               "but redraw it in the correct projection described above." if len(images) > 1 else "")
+            + f"\n\nSTYLE: {spec['style']}\n\n"
+            f"Save the PNG as {n}.png in the current directory (overwrite if it exists). Do not create or modify any other files."
+        )
+        code |= run_codex(prompt, images, RAW_ISO)
+    return code
+
+
+def run_codex(prompt, images, cwd=None):
     # -i przyjmuje wiele plików, więc stoi przed innymi flagami; prompt idzie przez stdin.
     cmd = ["codex", "exec"]
     for img in images:
         cmd += ["-i", img]
-    cmd += ["--skip-git-repo-check", "-s", "workspace-write", "-C", RAW]
+    cmd += ["--skip-git-repo-check", "-s", "workspace-write", "-C", cwd or RAW]
     print("$", " ".join(cmd[:8]), "...", flush=True)
     return subprocess.run(cmd, input=prompt, text=True).returncode
 
@@ -85,6 +135,8 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if not args:
         sys.exit(__doc__)
+    if args[0] == "--iso":
+        sys.exit(generate_iso(args[1:]))
     if args[0] == "--fix":
         sys.exit(fix(args[1], " ".join(args[2:])))
     if args[0] == "--all":

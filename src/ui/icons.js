@@ -44,6 +44,7 @@ const I = {
   sizeM: '<rect x="10" y="10" width="28" height="28" rx="4" fill="#7cb342"/>',
   sizeL: '<rect x="4" y="4" width="40" height="40" rx="5" fill="#7cb342"/>',
   tax: '<circle cx="24" cy="24" r="19" fill="#ffca28" stroke="#f9a825" stroke-width="3"/><text x="24" y="31" font-size="20" font-weight="bold" text-anchor="middle" fill="#8d6e00">%</text>',
+  smoke: '<circle cx="16" cy="30" r="9" fill="#b0bec5"/><circle cx="27" cy="24" r="11" fill="#90a4ae"/><circle cx="34" cy="33" r="8" fill="#b0bec5"/><rect x="10" y="36" width="30" height="6" rx="3" fill="#78909c"/>',
   zoomIn: '<circle cx="20" cy="20" r="13" fill="#fff" stroke="#455a64" stroke-width="4"/><path d="M30 30l12 12" stroke="#455a64" stroke-width="5" stroke-linecap="round"/><path d="M14 20h12M20 14v12" stroke="#455a64" stroke-width="3.5"/>',
   zoomOut: '<circle cx="20" cy="20" r="13" fill="#fff" stroke="#455a64" stroke-width="4"/><path d="M30 30l12 12" stroke="#455a64" stroke-width="5" stroke-linecap="round"/><path d="M14 20h12" stroke="#455a64" stroke-width="3.5"/>',
 };
