@@ -73,8 +73,15 @@ Moduły komunikują się przez `game.events`, a symulacja nie wie nic o renderow
 - Kafle łączące się z sąsiadami (drogi, tory, linie, brzegi, strefy) są rysowane w kodzie: `src/render/painters.js`.
 - Budynki i drzewa to PNG generowane przez Codex CLI:
 
+Budynki są rysowane NA szablonach izometrii 2:1 (`art/templates`, generuje je `tools/make_templates.py`):
+romb podstawy, pionowe krawędzie i linie pomocnicze pod kątem 26,565°. Dzięki temu wszystkie grafiki mają
+ten sam rzut, a `process_sprites.py` przycina je dokładnie do rombu.
+
 ```bash
-python3 tools/codex_gen.py res1_a com2_b        # nowe grafiki wg art/sprites.json (styl: art/reference/style_ref.png)
+python3 tools/codex_gen.py --iso-missing        # dogeneruj wszystko, czego brak w art/raw_iso (na szablonach)
+python3 tools/codex_gen.py --iso res1_a          # przerysuj na szablonie (obecna grafika = wzór treści)
+python3 tools/check_iso.py                       # arkusz kontrolny art/iso_check.png – romby 2:1 na każdej grafice
+python3 tools/codex_gen.py res1_a com2_b        # (stary tryb) nowe grafiki bez szablonu
 python3 tools/codex_gen.py --fix res1_a "dach ma być niebieski"   # poprawka: Codex dostaje obecny plik jako referencję
 npm run sprites                                  # art/raw → public/assets/sprites (przycięcie, skala, wyrównanie)
 ```

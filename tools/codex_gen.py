@@ -7,6 +7,7 @@ Użycie:
   python3 tools/codex_gen.py --fix res1_a "dach ma być niebieski"
       # poprawka istniejącej grafiki: Codex dostaje obecny plik art/raw/res1_a.png jako referencję
 
+  python3 tools/codex_gen.py --iso-missing         # dogeneruj wszystko, czego brak w art/raw_iso
   python3 tools/codex_gen.py --iso res1_a ...      # rysowanie NA szablonie izometrii (art/templates)
       # Codex dostaje: szablon z liniami perspektywy + obecną grafikę (art/raw) jako wzór treści.
       # Wynik trafia do art/raw_iso/<nazwa>.png (process_sprites.py woli raw_iso od raw).
@@ -53,6 +54,7 @@ ISO_RULES = """GEOMETRY – the most important part, follow it exactly:
 - Walls rise vertically along the magenta vertical lines. All horizontal edges (walls, roof eaves, ridges, windows, doors, fences) follow the thin magenta guide lines: slope 1:2 (26.565 degrees), in both directions. The left and the right wall are seen at exactly the same angle – the camera looks along the diagonal of the diamond.
 - The thin magenta box shows how a box of that height looks in this projection; the object may be lower or taller than the box.
 - Keep the canvas size and the position/scale of the diamond unchanged.
+- Small buildings occupy about 65-75% of the lot; the rest of the lot (garden, pavement, yard) stays visible around them, so neighbouring buildings never touch. Only tall towers and big plants may fill the lot.
 OUTPUT: remove every magenta line from the result, fully transparent background (real alpha), nothing outside the object."""
 
 
@@ -135,6 +137,12 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if not args:
         sys.exit(__doc__)
+    if args[0] == "--iso-missing":
+        # wszystko, czego jeszcze nie ma w art/raw_iso (np. po przerwie przez limit konta)
+        spec = load_spec()
+        todo = [s["name"] for s in spec["sprites"] if not os.path.exists(os.path.join(RAW_ISO, s["name"] + ".png"))]
+        print("do zrobienia:", " ".join(todo) or "nic")
+        sys.exit(generate_iso(todo) if todo else 0)
     if args[0] == "--iso":
         sys.exit(generate_iso(args[1:]))
     if args[0] == "--fix":
