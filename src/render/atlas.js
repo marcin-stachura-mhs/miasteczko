@@ -10,16 +10,22 @@ const PAD = 2;
  */
 export function buildAtlas() {
   return loadSpriteImages().then((images) => {
-    const entries = proceduralSprites().map((p) => {
+    // PNG: szerokość = rozmiar*128, dół obrazu = dolny wierzchołek rombu podstawy
+    const fromImage = (name, img) => {
+      const n = Math.max(1, Math.round(img.width / 128));
+      return { name, source: img, oy: img.height - n * 64 };
+    };
+    const procedural = proceduralSprites();
+    const known = {};
+    const entries = procedural.map((p) => {
+      known[p.name] = true;
       const img = images[p.name];
-      if (img) {
-        // PNG: szerokość = rozmiar*128, dół obrazu = dolny wierzchołek rombu podstawy
-        const n = Math.max(1, Math.round(img.width / 128));
-        return { name: p.name, source: img, oy: img.height - n * 64 };
-      }
+      if (img) return fromImage(p.name, img);
       const s = p.make();
       return { name: p.name, source: s.canvas, oy: s.oy };
     });
+    // PNG bez zapasowej wersji proceduralnej (np. dodatkowe warianty budynków)
+    for (const name in images) if (!known[name]) entries.push(fromImage(name, images[name]));
     let scale = 1;
     let placement = null;
     while (!(placement = pack(entries, scale))) scale *= 0.85;

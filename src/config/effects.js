@@ -1,14 +1,16 @@
-// Kominy: skąd leci animowany dym. Współrzędne jako ułamek szerokości/wysokości sprite'a (pomierzone na grafikach z Codexa).
+// Kominy: skąd leci animowany dym. Współrzędne jako ułamek szerokości/wysokości sprite'a
+// (pomierzone na przetworzonych grafikach w public/assets/sprites, już po "oddechu" działki).
 // Po wymianie grafiki trzeba je poprawić. Fabryki dymią tylko, gdy mają prąd.
 export const SMOKE = {
   coal_plant: [
-    [0.585, 0.044],
-    [0.779, 0.147],
-    [0.254, 0.158],
+    [0.575, 0.08],
+    [0.757, 0.175],
+    [0.272, 0.2],
   ],
-  ind2_a: [[0.75, 0.118]],
+  ind2_a: [[0.731, 0.175]],
   ind3_a: [
-    [0.66, 0.021],
-    [0.759, 0.099],
+    [0.622, 0.175],
+    [0.71, 0.24],
   ],
+  ind3_b: [[0.688, 0.175]],
 };

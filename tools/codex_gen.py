@@ -86,7 +86,9 @@ def generate_iso_one(n):
         + ("\nThe second attached image is the current version of this sprite: keep its design, colours and details, "
            "but redraw it in the correct projection described above." if len(images) > 1 else "")
         + f"\n\nSTYLE: {spec['style']}\n\n"
-        f"Save the PNG as {n}.png in the current directory (overwrite if it exists). Do not create or modify any other files."
+        f"Save the PNG as {n}.png in the current directory (overwrite if it exists). Do not create or modify any other files.\n"
+        "Work autonomously and never ask for approval: if the image tool returns a different canvas size, resize and align "
+        "the result yourself with local Python/PIL so the diamond matches the template exactly (1024x1024), then save."
     )
     return run_codex(prompt, images, RAW_ISO)
 
