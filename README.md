@@ -3,6 +3,9 @@
 Prosta gra w budowanie miasta w duchu klasycznych city-builderów, zrobiona z myślą o dzieciach
 i ekranach dotykowych. Działa w przeglądarce (WebGL 1) od iPada 4 (iOS 10.3) po współczesne iPhone'y.
 
+**Zagraj:** https://marcin-stachura-mhs.github.io/miasteczko/ – na iPhonie/iPadzie „Udostępnij → Do ekranu początkowego”.
+Każdy push do `main` buduje i publikuje grę automatycznie (`.github/workflows/pages.yml`); gra sama wykryje nową wersję.
+
 ## Uruchomienie
 
 ```bash
